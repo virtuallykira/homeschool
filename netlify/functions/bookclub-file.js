@@ -27,8 +27,9 @@ exports.handler = async (event) => {
   const authHeader = headers["authorization"] || headers["Authorization"] || "";
   const token = authHeader.replace(/^Bearer\s+/i, "");
   const queryToken = (event.queryStringParameters && event.queryStringParameters.token) || "";
+  const queryAdminKey = (event.queryStringParameters && event.queryStringParameters.adminKey) || "";
 
-  const isAdmin = adminKey && providedAdminKey && providedAdminKey === adminKey;
+  const isAdmin = adminKey && ((providedAdminKey && providedAdminKey === adminKey) || (queryAdminKey && queryAdminKey === adminKey));
   const isParent = verifyToken(bookclubPassword, token) || verifyToken(bookclubPassword, queryToken);
 
   if (!isAdmin && !isParent) {

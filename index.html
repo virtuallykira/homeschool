@@ -1137,6 +1137,7 @@ function defaultBookClub(){
   return { groups: [
     {
       id: 'g'+Date.now()+'a', name: "6th Grade Book Club", bookTitle: "The Outsiders",
+      coverUrl: "", coverKey: "", startDate: "", endDate: "",
       meetingInfo: "Every other Friday at 10:00 am",
       zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
       zoomPasscode: "bookclub",
@@ -1158,6 +1159,7 @@ function defaultBookClub(){
     },
     {
       id: 'g'+Date.now()+'b', name: "4th Grade Book Club", bookTitle: "Where the Mountain Meets the Moon",
+      coverUrl: "", coverKey: "", startDate: "", endDate: "",
       meetingInfo: "Every other Friday at 11:00 am",
       zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
       zoomPasscode: "bookclub",
@@ -1222,10 +1224,26 @@ function renderBookClubAdmin(){
       </div>
     `).join("");
 
+    const coverPreview = g.coverKey
+      ? `<img src="/.netlify/functions/bookclub-file?key=${encodeURIComponent(g.coverKey)}&adminKey=${encodeURIComponent(getAdminKey())}" style="width:52px;height:74px;object-fit:cover;border-radius:5px;border:1px solid var(--line);" onerror="this.style.display='none'">`
+      : (g.coverUrl ? `<img src="${g.coverUrl}" style="width:52px;height:74px;object-fit:cover;border-radius:5px;border:1px solid var(--line);" onerror="this.style.display='none'">` : '');
+
     return `<div class="card">
       <div class="row">
         <div><label>Group name</label><input type="text" value="${(g.name||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'name',this.value)"></div>
         <div><label>Book title</label><input type="text" value="${(g.bookTitle||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'bookTitle',this.value)"></div>
+      </div>
+      <div class="row" style="align-items:flex-end;">
+        ${coverPreview ? `<div style="flex:0 0 auto;">${coverPreview}</div>` : ''}
+        <div><label>Book cover — paste an image URL</label><input type="text" value="${(g.coverUrl||'').replace(/"/g,'&quot;')}" placeholder="https://...jpg" oninput="updateGroupField(${gi},'coverUrl',this.value)"></div>
+        <label class="ghost" style="display:inline-block;text-align:center;cursor:pointer;flex:0 0 auto;">
+          Upload cover instead
+          <input type="file" accept="image/*" style="display:none;" onchange="uploadCoverFile(${gi}, this)">
+        </label>
+      </div>
+      <div class="row">
+        <div><label>First day of reading</label><input type="date" value="${g.startDate||''}" oninput="updateGroupField(${gi},'startDate',this.value)"></div>
+        <div><label>Last day of reading</label><input type="date" value="${g.endDate||''}" oninput="updateGroupField(${gi},'endDate',this.value)"></div>
       </div>
       <div class="row">
         <div><label>Meeting info</label><input type="text" value="${(g.meetingInfo||'').replace(/"/g,'&quot;')}" placeholder="e.g. Every other Friday at 10:00 am" oninput="updateGroupField(${gi},'meetingInfo',this.value)"></div>
@@ -1233,7 +1251,7 @@ function renderBookClubAdmin(){
         <div><label>Zoom passcode</label><input type="text" value="${(g.zoomPasscode||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'zoomPasscode',this.value)"></div>
       </div>
 
-      <label style="margin-top:16px;">Weekly schedule</label>
+      <label style="margin-top:16px;">Weekly schedule — one row per week, with chapters AND page count (e.g. "Chapter 1 (18 pages)")</label>
       ${scheduleRows}
       <button class="ghost" style="margin-top:8px;" onclick="addScheduleRow(${gi})">+ Add week</button>
 
@@ -1258,7 +1276,7 @@ function updateMaterialField(gi, mi, field, value){ window._bookClub.groups[gi].
 
 function addBookClubGroup(){
   window._bookClub.groups.push({
-    id:'g'+Date.now(), name:"New Group", bookTitle:"", meetingInfo:"", zoomLink:"", zoomPasscode:"",
+    id:'g'+Date.now(), name:"New Group", bookTitle:"", coverUrl:"", coverKey:"", startDate:"", endDate:"", meetingInfo:"", zoomLink:"", zoomPasscode:"",
     schedule:[], materials:[]
   });
   renderBookClubAdmin();
@@ -1307,6 +1325,36 @@ async function uploadMaterialFile(gi, inputEl){
     window._bookClub.groups[gi].materials.push({title:file.name, type:'uploaded', fileKey:data.key});
     renderBookClubAdmin();
     bcStatus("Uploaded "+file.name+" — remember to hit Save portal.");
+  }catch(e){
+    bcStatus(e.message || "Upload failed.", true);
+  }
+  inputEl.value = "";
+}
+
+async function uploadCoverFile(gi, inputEl){
+  const file = inputEl.files[0];
+  if(!file) return;
+  const adminKey = getAdminKey();
+  if(!adminKey){ alert("Paste your admin key at the top of this tab first."); inputEl.value=""; return; }
+  if(file.size > 8*1024*1024){ alert("That file is too large (over ~8MB)."); inputEl.value=""; return; }
+  bcStatus("Uploading cover image...");
+  try{
+    const dataBase64 = await fileToBase64(file);
+    const resp = await fetch("/.netlify/functions/bookclub-upload", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", "x-admin-key": adminKey},
+      body: JSON.stringify({ filename:file.name, mimeType:file.type||'application/octet-stream', dataBase64 })
+    });
+    if(!resp.ok){
+      let msg = "Upload failed.";
+      try{ const err = await resp.json(); if(err && err.error) msg = err.error; }catch(e){}
+      throw new Error(msg);
+    }
+    const data = await resp.json();
+    window._bookClub.groups[gi].coverKey = data.key;
+    window._bookClub.groups[gi].coverUrl = "";
+    renderBookClubAdmin();
+    bcStatus("Cover uploaded — remember to hit Save portal.");
   }catch(e){
     bcStatus(e.message || "Upload failed.", true);
   }
