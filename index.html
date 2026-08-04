@@ -148,6 +148,20 @@
   }
   .month-chip .m{font-size:11px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;}
   .month-chip .d{font-family:'Fraunces';font-size:18px;font-weight:600;}
+
+  .drop-zone{
+    border:2px dashed var(--line);border-radius:12px;padding:26px 18px;text-align:center;
+    color:var(--ink-soft);transition:.15s;
+  }
+  .drop-zone.dragover{border-color:var(--forest);background:var(--forest-soft);color:var(--forest);}
+  .upload-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:10px;background:var(--paper);}
+  .upload-card .fn{font-weight:700;font-size:13.5px;}
+  .upload-card .summary{font-size:13.5px;margin:8px 0;line-height:1.5;}
+  .upload-card .fields{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;}
+  .upload-card .fields > *{flex:1;min-width:130px;}
+  .upload-card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .filed-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);gap:10px;font-size:13.5px;}
+  .filed-row:last-child{border-bottom:none;}
 </style>
 </head>
 <body>
@@ -165,6 +179,7 @@
     <button class="tab-btn" data-tab="lesson">Lesson Breakdown</button>
     <button class="tab-btn" data-tab="ll">Learning Log Writer</button>
     <button class="tab-btn" data-tab="bookclub">Book Club & Messages</button>
+    <button class="tab-btn" data-tab="upload">Upload & File</button>
     <button class="tab-btn" data-tab="calendar">Calendar Data</button>
   </div>
 
@@ -218,7 +233,7 @@
   <div class="panel" id="lesson">
     <div class="card">
       <h2>Lesson / Unit Differentiator</h2>
-      <div class="desc">Paste a lesson, chapter, or whole unit. I'll split it into how to run it with Micah (8th, Core 5, independent/discussion-driven) and Aniyah (6th, Core 5, IEP — structured literacy, repetition, multisensory), and flag which Learning Log reading/writing goals it can count toward.</div>
+      <div class="desc">Paste a lesson, chapter, or whole unit. I'll split it into a day-by-day teaching plan — for each day, what to teach, a script you can actually read from, and how it changes for Micah (8th, Core 5, independent/discussion-driven) vs. Aniyah (6th, Core 5, IEP — structured literacy, repetition, multisensory) — plus which Learning Log reading/writing goals it can count toward.</div>
       <label>Who is this for?</label>
       <select id="lessonWho">
         <option value="both">Both Micah and Aniyah (differentiated)</option>
@@ -235,7 +250,11 @@
       </select>
       <label>Paste the lesson, chapter, or unit description</label>
       <textarea id="lessonInput" placeholder="e.g. Fishtank Unit: Bridge to Terabithia, Ch. 5-6 — the friendship between Jess and Leslie, imagination as an escape..."></textarea>
-      <button class="primary" onclick="runLesson()">Break it down</button>
+      <div class="row">
+        <div><label>Target number of teaching days (optional)</label><input type="text" id="lessonDays" placeholder="leave blank to let me pace it"></div>
+        <div><label>Anything specific to factor in? (optional)</label><input type="text" id="lessonNotes" placeholder="e.g. Aniyah just mastered CVCe words; Micah loses focus in long discussions"></div>
+      </div>
+      <button class="primary" onclick="runLesson()">Break it into daily lessons</button>
       <div id="lessonOutput" class="output" style="display:none;"></div>
     </div>
   </div>
@@ -298,6 +317,32 @@
       <textarea id="msgExtra" placeholder="e.g. We're discussing Ch 1-4 of The Wild Robot, meeting at the Parent Center, Maria's bringing snacks this time"></textarea>
       <button class="primary" onclick="runMessage()">Draft the message</button>
       <div id="msgOutput" class="output" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- UPLOAD & FILE -->
+  <div class="panel" id="upload">
+    <div class="card">
+      <h2>Upload & File</h2>
+      <div class="desc">Drop in a flyer, screenshot, or lesson plan you just downloaded or photographed. I'll read it, tell you what it is, and suggest where it belongs — a calendar event, a lesson to break down, or just something to keep on file. Nothing gets added until you confirm.</div>
+      <div class="drop-zone" id="dropZone">
+        <div>Drag a file here, or</div>
+        <label class="ghost" style="display:inline-block;margin-top:8px;cursor:pointer;">
+          Choose a file
+          <input type="file" id="uploadInput" accept="image/*,application/pdf" style="display:none;">
+        </label>
+        <div class="small-note">Images or PDFs, up to about 8MB.</div>
+      </div>
+      <div id="uploadQueue"></div>
+    </div>
+    <div class="card">
+      <h2>Waiting for your review</h2>
+      <div class="desc">Check the details, fix anything the AI misread, then file it.</div>
+      <div id="reviewList"><div class="small-note">Nothing waiting right now.</div></div>
+    </div>
+    <div class="card">
+      <h2>Recently filed</h2>
+      <div id="filedList"><div class="small-note">Nothing filed yet.</div></div>
     </div>
   </div>
 
@@ -372,14 +417,29 @@ function isOffDay(dateStr){
   return events.some(e=>e.type==="off" && dateStr>=e.start && dateStr<=e.end);
 }
 
+/* ---------- Storage (works inside the Claude artifact preview via window.storage,
+   falls back to localStorage once deployed on Netlify where window.storage doesn't exist) ---------- */
+async function storageGet(key){
+  if(window.storage && window.storage.get){
+    try{ const r = await window.storage.get(key); return r ? r.value : null; }catch(e){ return null; }
+  }
+  try{ return localStorage.getItem(key); }catch(e){ return null; }
+}
+async function storageSet(key, value){
+  if(window.storage && window.storage.set){
+    try{ await window.storage.set(key, value); return; }catch(e){}
+  }
+  try{ localStorage.setItem(key, value); }catch(e){}
+}
+
 async function loadEvents(){
   try{
-    const r = await window.storage.get('calendar-events');
-    events = r ? JSON.parse(r.value) : DEFAULT_EVENTS;
+    const raw = await storageGet('calendar-events');
+    events = raw ? JSON.parse(raw) : DEFAULT_EVENTS;
   }catch(e){ events = DEFAULT_EVENTS; }
 }
 async function saveEvents(){
-  try{ await window.storage.set('calendar-events', JSON.stringify(events)); }catch(e){}
+  await storageSet('calendar-events', JSON.stringify(events));
 }
 
 /* ---------- init ---------- */
@@ -397,6 +457,10 @@ async function init(){
   const iso = dstr(today);
   document.getElementById('micahDate').value = iso >= YEAR_START && iso<=YEAR_END ? iso : YEAR_START;
   loadMicahDay();
+
+  await loadUploadsIndex();
+  renderReviewList();
+  renderFiledList();
 }
 
 function countDays(homeschoolDays){
@@ -509,8 +573,8 @@ async function loadMicahDay(){
 
   let data = {hw:[], chore:[]};
   try{
-    const r = await window.storage.get('micah-day:'+date);
-    if(r) data = JSON.parse(r.value);
+    const raw = await storageGet('micah-day:'+date);
+    if(raw) data = JSON.parse(raw);
   }catch(e){}
   window._micahDay = data;
   renderTasks();
@@ -534,7 +598,7 @@ function renderTasks(){
 
 async function saveMicahDay(){
   const date = document.getElementById('micahDate').value;
-  try{ await window.storage.set('micah-day:'+date, JSON.stringify(window._micahDay)); }catch(e){}
+  await storageSet('micah-day:'+date, JSON.stringify(window._micahDay));
 }
 
 function addTask(kind){
@@ -560,51 +624,72 @@ function deleteTask(kind, idx){
 }
 
 /* ---------- AI helper ---------- */
-async function callClaude(systemPrompt, userPrompt){
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+async function callClaude(systemPrompt, userPrompt, maxTokens){
+  const response = await fetch("/.netlify/functions/ask-claude", {
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body: JSON.stringify({
-      model:"claude-sonnet-4-6",
-      max_tokens:1500,
       system: systemPrompt,
-      messages:[{role:"user", content:userPrompt}]
+      prompt: userPrompt,
+      maxTokens: maxTokens || 1500
     })
   });
+  if(!response.ok){
+    let msg = "The AI helper isn't reachable right now.";
+    try{ const err = await response.json(); if(err && err.error) msg = err.error; }catch(e){}
+    throw new Error(msg);
+  }
   const data = await response.json();
-  return (data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+  return (data.text || "").trim();
 }
 
 /* ---------- Lesson Breakdown ---------- */
+const LESSON_SYSTEM = `You are a homeschool co-teacher for a family in the Da Vinci Connect hybrid charter program, turning a lesson, chapter, or unit into a literal day-by-day teaching plan a parent can walk in and run with minimal extra prep.
+
+Micah: 8th grade (Core 5), strong reader, learns best through discussion, independent work, research, projects, and critical thinking. Working on organization, writing stamina, and long-term project planning.
+Aniyah: 6th grade (Core 5), has an IEP, performing below grade level in reading, writing, spelling, math, executive functioning. Possible dyslexia/ADHD profile. Needs structured literacy, repetition, multisensory supports, small chunks, visual supports, discussion before writing, hands-on activities. Prioritize growth, confidence, and mastery over completion.
+Family prefers Fishtank Learning style: literature-rich, discussion-based, project-based, real-world connections.
+
+Break the material into individual teaching days — use your judgment on how many it actually needs, don't pad it out. For EACH day give, in this order:
+1. "Day N — [short title]" as a header
+2. Objective: one sentence, what the student should be able to do by the end of the day
+3. Time: a realistic estimate in minutes
+4. Script: what the parent actually says and does, written as if reading it aloud — an opening hook or question, the core teaching moment, guided practice, and how to check understanding. Give real wording and real questions to ask, not just topic labels.
+5. Materials: anything needed (book + page numbers, printable, supplies)
+6. Learning Log tag: which reading/writing goal this day's work could count toward, if it genuinely fits — don't invent standards.
+
+If teaching both kids, write the Micah version and the Aniyah version of each day separately since they need different pacing and support — Micah gets more independent analysis and discussion; Aniyah needs the same content chunked smaller, multisensory, with repetition, visual supports, and discussion before writing. If only one child is selected, write for that child only, but still flag anything that needs modifying from a "grade-level standard" approach given their profile and any specific notes provided.
+
+If a target number of days was given, hit it by combining or splitting content sensibly — otherwise pace it realistically for homeschool afternoon blocks (usually 20-45 min each).`;
+
 async function runLesson(){
   const who = document.getElementById('lessonWho').value;
   const subject = document.getElementById('lessonSubject').value;
   const input = document.getElementById('lessonInput').value.trim();
+  const days = document.getElementById('lessonDays').value.trim();
+  const notes = document.getElementById('lessonNotes').value.trim();
   if(!input){ alert("Paste a lesson or unit first."); return; }
   const out = document.getElementById('lessonOutput');
-  out.style.display='block'; out.className='output loading'; out.textContent='Breaking this down...';
-
-  const system = `You are a homeschool planning assistant for a family in the Da Vinci Connect hybrid charter program.
-Micah: 8th grade (Core 5), strong reader, learns best through discussion, independent work, research, projects, and critical thinking. Working on organization, writing stamina, and long-term project planning.
-Aniyah: 6th grade (Core 5), has an IEP, performing below grade level in reading, writing, spelling, math, executive functioning. Possible dyslexia/ADHD profile. Needs structured literacy, repetition, multisensory supports, small chunks, visual supports, discussion before writing, hands-on activities. Prioritize growth, confidence, and mastery over completion.
-Family prefers Fishtank Learning style: literature-rich, discussion-based, project-based, real-world connections. Homeschool days require daily instruction in reading, writing, and math.
-When breaking down a lesson: give a short concrete plan (not vague), name specific discussion questions or activities, note approximate time, and briefly flag which Learning Log reading/writing goal(s) it could serve (e.g. "counts toward Key Ideas and Details / RI.1" or a writing standard) without inventing standards that don't fit.`;
+  out.style.display='block'; out.className='output loading'; out.textContent='Breaking this into daily lessons...';
 
   const userMsg = `Subject: ${subject}
-Who this is for: ${who === 'both' ? 'both kids, differentiated' : who}
+Who this is for: ${who === 'both' ? 'both kids, differentiated per day' : who}
+Target number of teaching days: ${days || 'use your judgment'}
+Specific notes on what they know or struggle with right now: ${notes || '(none given — use their general profile above)'}
+
 Lesson/unit content:
 """
 ${input}
 """
-Give me a practical breakdown I can actually run at home this week.`;
+Give me the full day-by-day plan with scripts I can actually run at home.`;
 
   try{
-    const text = await callClaude(system, userMsg);
+    const text = await callClaude(LESSON_SYSTEM, userMsg, 4000);
     out.className='output';
     out.textContent = text || "No response — try again.";
   }catch(e){
     out.className='output';
-    out.textContent = "Something went wrong reaching the AI. Try again in a moment.";
+    out.textContent = e.message || "Something went wrong reaching the AI. Try again in a moment.";
   }
 }
 
@@ -738,7 +823,7 @@ Do not include anything else — no intro, no headers, no blank lines.`;
     out.appendChild(copyBtn);
   }catch(e){
     out.className='output';
-    out.textContent = "Something went wrong reaching the AI. Try again in a moment.";
+    out.textContent = e.message || "Something went wrong reaching the AI. Try again in a moment.";
   }
 }
 
@@ -786,9 +871,244 @@ Details to include: ${extra || "none specific"}`;
     out.textContent = text || "No response — try again.";
   }catch(e){
     out.className='output';
-    out.textContent = "Something went wrong reaching the AI. Try again in a moment.";
+    out.textContent = e.message || "Something went wrong reaching the AI. Try again in a moment.";
   }
 }
+
+/* ---------- Upload & File ---------- */
+let uploadsIndex = [];
+
+async function loadUploadsIndex(){
+  try{
+    const raw = await storageGet('uploads-index');
+    uploadsIndex = raw ? JSON.parse(raw) : [];
+  }catch(e){ uploadsIndex = []; }
+}
+async function saveUploadsIndex(){
+  await storageSet('uploads-index', JSON.stringify(uploadsIndex));
+}
+
+function fileToBase64(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=> resolve(reader.result.split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function resizeImageIfNeeded(file){
+  return new Promise((resolve)=>{
+    if(!file.type.startsWith("image/") || file.size < 1.5*1024*1024){ resolve(file); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = ()=>{
+      const maxDim = 1800;
+      let {width, height} = img;
+      if(width > maxDim || height > maxDim){
+        const scale = maxDim / Math.max(width, height);
+        width = Math.round(width*scale); height = Math.round(height*scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(blob=>{
+        if(!blob){ resolve(file); return; }
+        resolve(new File([blob], file.name, {type:'image/jpeg'}));
+      }, 'image/jpeg', 0.82);
+    };
+    img.onerror = ()=> resolve(file);
+    img.src = url;
+  });
+}
+
+function renderUploadQueue(pendingLabel){
+  const q = document.getElementById('uploadQueue');
+  if(pendingLabel){
+    q.innerHTML = `<div class="small-note" style="margin-top:12px;">${pendingLabel}</div>`;
+  }else{
+    q.innerHTML = "";
+  }
+}
+
+async function handleFiles(fileList){
+  for(const rawFile of Array.from(fileList)){
+    const isImage = rawFile.type.startsWith("image/");
+    const isPdf = rawFile.type === "application/pdf";
+    if(!isImage && !isPdf){ alert(`${rawFile.name} isn't an image or PDF — skipping.`); continue; }
+    if(rawFile.size > 8*1024*1024){ alert(`${rawFile.name} is too large (over ~8MB) — try a smaller photo or a compressed PDF.`); continue; }
+
+    renderUploadQueue(`Reading ${rawFile.name}...`);
+    try{
+      const file = await resizeImageIfNeeded(rawFile);
+      const dataBase64 = await fileToBase64(file);
+      const resp = await fetch("/.netlify/functions/analyze-upload", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ filename: rawFile.name, mimeType: file.type, dataBase64 })
+      });
+      if(!resp.ok){
+        let msg = "Couldn't analyze that file.";
+        try{ const err = await resp.json(); if(err && err.error) msg = err.error; }catch(e){}
+        throw new Error(msg);
+      }
+      const data = await resp.json();
+      uploadsIndex.unshift({
+        id: 'u'+Date.now()+Math.random().toString(36).slice(2,7),
+        filename: rawFile.name,
+        mimeType: file.type,
+        key: data.key,
+        uploadedAt: new Date().toISOString(),
+        status: 'pending',
+        analysis: data.analysis,
+        filedAs: null
+      });
+      await saveUploadsIndex();
+      renderReviewList();
+      renderFiledList();
+    }catch(e){
+      alert(`${rawFile.name}: ${e.message || "something went wrong analyzing this file."}`);
+    }
+  }
+  renderUploadQueue(null);
+  document.getElementById('uploadInput').value = "";
+}
+
+function uploadFileUrl(key){
+  return `/.netlify/functions/get-upload?key=${encodeURIComponent(key)}`;
+}
+
+function renderReviewList(){
+  const pending = uploadsIndex.filter(u=>u.status==='pending');
+  const el = document.getElementById('reviewList');
+  if(pending.length===0){ el.innerHTML = "<div class='small-note'>Nothing waiting right now.</div>"; return; }
+
+  el.innerHTML = pending.map(u=>{
+    const a = u.analysis || {};
+    const catLabel = a.category==='event' ? 'Looks like a calendar event' : a.category==='lesson' ? 'Looks like a lesson' : 'Reference material';
+    const badgeClass = a.category==='event' ? 'due' : a.category==='lesson' ? 'note' : 'off';
+
+    let fields = "";
+    if(a.category==='event'){
+      const ev = a.suggestedEvent || {};
+      fields = `<div class="fields">
+        <div><label>Start</label><input type="date" id="rev-start-${u.id}" value="${ev.start||''}"></div>
+        <div><label>End</label><input type="date" id="rev-end-${u.id}" value="${ev.end||ev.start||''}"></div>
+        <div><label>Type</label>
+          <select id="rev-type-${u.id}">
+            <option value="off" ${ev.type==='off'?'selected':''}>No school / off day</option>
+            <option value="due" ${ev.type==='due'?'selected':''}>Learning Log due</option>
+            <option value="note" ${ev.type==='note'?'selected':''}>Note / event</option>
+          </select>
+        </div>
+      </div>
+      <label>Label</label><input type="text" id="rev-label-${u.id}" value="${(ev.label||'').replace(/"/g,'&quot;')}">`;
+    }else if(a.category==='lesson'){
+      const l = a.suggestedLesson || {};
+      fields = `<div class="fields">
+        <div><label>Subject</label>
+          <select id="rev-subject-${u.id}">
+            <option ${l.subject==='ELA / Fishtank'?'selected':''}>ELA / Fishtank</option>
+            <option ${l.subject==='History / Social Studies'?'selected':''}>History / Social Studies</option>
+            <option ${l.subject==='Science'?'selected':''}>Science</option>
+            <option ${l.subject==='Math'?'selected':''}>Math</option>
+            <option ${l.subject==='Other / Cross-curricular'?'selected':''}>Other / Cross-curricular</option>
+          </select>
+        </div>
+        <div><label>Who</label>
+          <select id="rev-who-${u.id}">
+            <option value="both" ${(!l.who||l.who==='both')?'selected':''}>Both, differentiated</option>
+            <option value="micah" ${l.who==='micah'?'selected':''}>Micah only</option>
+            <option value="aniyah" ${l.who==='aniyah'?'selected':''}>Aniyah only</option>
+          </select>
+        </div>
+      </div>`;
+    }
+
+    return `<div class="upload-card">
+      <div class="fn">${u.filename}</div>
+      <span class="badge ${badgeClass}">${catLabel}</span>
+      <div class="summary">${a.summary || ''}</div>
+      ${fields}
+      <div class="actions">
+        <button class="ghost" onclick="window.open('${uploadFileUrl(u.key)}','_blank')">View file</button>
+        <button class="primary" style="margin-top:0;" onclick="confirmUpload('${u.id}')">Looks right — file it</button>
+        <button class="ghost" onclick="discardUpload('${u.id}')">Discard</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderFiledList(){
+  const filed = uploadsIndex.filter(u=>u.status==='filed').slice(0,15);
+  const el = document.getElementById('filedList');
+  if(filed.length===0){ el.innerHTML = "<div class='small-note'>Nothing filed yet.</div>"; return; }
+  el.innerHTML = filed.map(u=>`
+    <div class="filed-row">
+      <span>${u.filename}</span>
+      <span class="badge ${u.filedAs==='event'?'due':u.filedAs==='lesson'?'note':'off'}">${u.filedAs}</span>
+      <button class="ghost" onclick="window.open('${uploadFileUrl(u.key)}','_blank')">View</button>
+    </div>
+  `).join("");
+}
+
+async function confirmUpload(id){
+  const rec = uploadsIndex.find(u=>u.id===id);
+  if(!rec) return;
+  const a = rec.analysis || {};
+
+  if(a.category==='event'){
+    const start = document.getElementById(`rev-start-${id}`).value;
+    const end = document.getElementById(`rev-end-${id}`).value || start;
+    const type = document.getElementById(`rev-type-${id}`).value;
+    const label = document.getElementById(`rev-label-${id}`).value.trim();
+    if(!start || !label){ alert("Add a start date and a label first."); return; }
+    events.push({start, end, type, label, fileKey: rec.key});
+    await saveEvents();
+    renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip();
+    rec.filedAs = 'event';
+  }else if(a.category==='lesson'){
+    const subject = document.getElementById(`rev-subject-${id}`).value;
+    const who = document.getElementById(`rev-who-${id}`).value;
+    const l = a.suggestedLesson || {};
+    document.getElementById('lessonSubject').value = subject;
+    document.getElementById('lessonWho').value = who;
+    document.getElementById('lessonInput').value = l.notes || a.summary || '';
+    document.querySelector('.tab-btn[data-tab="lesson"]').click();
+    rec.filedAs = 'lesson';
+  }else{
+    rec.filedAs = 'reference';
+  }
+
+  rec.status = 'filed';
+  await saveUploadsIndex();
+  renderReviewList();
+  renderFiledList();
+}
+
+async function discardUpload(id){
+  const rec = uploadsIndex.find(u=>u.id===id);
+  if(!rec) return;
+  rec.status = 'discarded';
+  await saveUploadsIndex();
+  renderReviewList();
+}
+
+const dropZone = document.getElementById('dropZone');
+const uploadInput = document.getElementById('uploadInput');
+uploadInput.addEventListener('change', ()=> handleFiles(uploadInput.files));
+['dragenter','dragover'].forEach(evt=>{
+  dropZone.addEventListener(evt, e=>{ e.preventDefault(); dropZone.classList.add('dragover'); });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropZone.addEventListener(evt, e=>{ e.preventDefault(); dropZone.classList.remove('dragover'); });
+});
+dropZone.addEventListener('drop', e=>{
+  if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length){
+    handleFiles(e.dataTransfer.files);
+  }
+});
 
 init();
 </script>
