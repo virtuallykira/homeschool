@@ -180,6 +180,7 @@
     <button class="tab-btn" data-tab="ll">Learning Log Writer</button>
     <button class="tab-btn" data-tab="bookclub">Book Club & Messages</button>
     <button class="tab-btn" data-tab="upload">Upload & File</button>
+    <button class="tab-btn" data-tab="bcportal">Book Club Portal</button>
     <button class="tab-btn" data-tab="calendar">Calendar Data</button>
   </div>
 
@@ -343,6 +344,27 @@
     <div class="card">
       <h2>Recently filed</h2>
       <div id="filedList"><div class="small-note">Nothing filed yet.</div></div>
+    </div>
+  </div>
+
+  <!-- BOOK CLUB PORTAL EDITOR -->
+  <div class="panel" id="bcportal">
+    <div class="card">
+      <h2>Book Club Portal Editor</h2>
+      <div class="desc">This edits the public, password-protected portal other parents and kids can visit at <span class="mono">/book-club.html</span> — meeting dates, chapters, movie day, and a materials library per group. It's separate from everything else in this planner, which stays private to you.</div>
+      <label>Admin key</label>
+      <input type="text" id="bcAdminKey" placeholder="Paste the ADMIN_KEY you set in Netlify's environment variables">
+      <div class="small-note">The portal's viewing password (<span class="mono">BOOKCLUB_PASSWORD</span>) and this editor's key (<span class="mono">ADMIN_KEY</span>) are both set as environment variables in Netlify — share the password with parents directly; keep the admin key to yourself.</div>
+      <div class="row" style="margin-top:12px;">
+        <button class="ghost" onclick="loadBookClubAdmin()">Load current portal</button>
+        <button class="primary" style="margin-top:0;" onclick="saveBookClub()">Save portal</button>
+        <button class="ghost" onclick="window.open('/book-club.html','_blank')">Preview live portal</button>
+      </div>
+      <div id="bcSaveStatus" class="small-note"></div>
+    </div>
+    <div id="bcGroups"></div>
+    <div class="card">
+      <button class="ghost" onclick="addBookClubGroup()">+ Add another book club group</button>
     </div>
   </div>
 
@@ -1109,6 +1131,234 @@ dropZone.addEventListener('drop', e=>{
     handleFiles(e.dataTransfer.files);
   }
 });
+
+/* ---------- Book Club Portal Editor ---------- */
+function defaultBookClub(){
+  return { groups: [
+    {
+      id: 'g'+Date.now()+'a', name: "6th Grade Book Club", bookTitle: "The Outsiders",
+      meetingInfo: "Every other Friday at 10:00 am",
+      zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
+      zoomPasscode: "bookclub",
+      schedule: [
+        {weekOf:"2/24 - 2/28", chapters:"Chapter 1 (18 pages)", meetingDate:"", note:""},
+        {weekOf:"3/3 - 3/7", chapters:"Chapter 2 (17 pages)", meetingDate:"3/7", note:""},
+        {weekOf:"3/10 - 3/14", chapters:"Chapters 3-4 (30 pages)", meetingDate:"", note:""},
+        {weekOf:"3/17 - 3/21", chapters:"Chapter 5 (16 pages)", meetingDate:"3/21", note:""},
+        {weekOf:"3/24 - 3/28", chapters:"Chapter 6 (14 pages)", meetingDate:"", note:""},
+        {weekOf:"3/31 - 4/4", chapters:"Chapter 7 (18 pages)", meetingDate:"4/4", note:""},
+        {weekOf:"4/7 - 4/11", chapters:"Chapters 8-9 (30 pages)", meetingDate:"", note:""},
+        {weekOf:"4/14 - 4/18", chapters:"", meetingDate:"", note:"Spring Break"},
+        {weekOf:"4/21 - 4/25", chapters:"Chapters 10-11 (16 pages)", meetingDate:"4/25", note:""},
+        {weekOf:"4/28 - 5/2", chapters:"Chapter 12 (14 pages)", meetingDate:"", note:""},
+        {weekOf:"5/5 - 5/9", chapters:"", meetingDate:"5/9", note:"Movie Day"},
+        {weekOf:"5/12 - 5/16", chapters:"", meetingDate:"", note:"Writing Week"}
+      ],
+      materials: []
+    },
+    {
+      id: 'g'+Date.now()+'b', name: "4th Grade Book Club", bookTitle: "Where the Mountain Meets the Moon",
+      meetingInfo: "Every other Friday at 11:00 am",
+      zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
+      zoomPasscode: "bookclub",
+      schedule: [
+        {weekOf:"3/3 - 3/7", chapters:"Chapters 1-4", meetingDate:"", note:""},
+        {weekOf:"3/10 - 3/14", chapters:"Chapters 5-8", meetingDate:"", note:""},
+        {weekOf:"3/17 - 3/21", chapters:"Chapters 9-12", meetingDate:"", note:""},
+        {weekOf:"3/24 - 3/28", chapters:"Chapters 13-16", meetingDate:"", note:""},
+        {weekOf:"3/31 - 4/4", chapters:"Chapters 17-20", meetingDate:"", note:""},
+        {weekOf:"4/7 - 4/11", chapters:"Chapters 21-24", meetingDate:"", note:""},
+        {weekOf:"4/14 - 4/18", chapters:"", meetingDate:"", note:"Spring Break"},
+        {weekOf:"4/21 - 4/25", chapters:"Chapters 25-28", meetingDate:"", note:""},
+        {weekOf:"4/28 - 5/2", chapters:"Chapters 29-32", meetingDate:"", note:""},
+        {weekOf:"5/5 - 5/9", chapters:"Chapters 33-36", meetingDate:"", note:""},
+        {weekOf:"5/12 - 5/16", chapters:"Chapters 37-42", meetingDate:"", note:""},
+        {weekOf:"5/19 - 5/23", chapters:"Chapters 43-48", meetingDate:"", note:""}
+      ],
+      materials: []
+    }
+  ]};
+}
+
+window._bookClub = defaultBookClub();
+
+function getAdminKey(){
+  return document.getElementById('bcAdminKey').value.trim();
+}
+
+function bcStatus(msg, isError){
+  const el = document.getElementById('bcSaveStatus');
+  el.textContent = msg;
+  el.style.color = isError ? 'var(--rust)' : 'var(--ink-soft)';
+}
+
+function renderBookClubAdmin(){
+  const el = document.getElementById('bcGroups');
+  el.innerHTML = window._bookClub.groups.map((g, gi)=>{
+    const scheduleRows = g.schedule.map((row, ri)=>`
+      <div class="row" style="align-items:flex-end;">
+        <div><label>Week of</label><input type="text" value="${(row.weekOf||'').replace(/"/g,'&quot;')}" oninput="updateScheduleField(${gi},${ri},'weekOf',this.value)"></div>
+        <div><label>Chapters</label><input type="text" value="${(row.chapters||'').replace(/"/g,'&quot;')}" oninput="updateScheduleField(${gi},${ri},'chapters',this.value)"></div>
+        <div><label>Meeting date (if any)</label><input type="text" value="${(row.meetingDate||'').replace(/"/g,'&quot;')}" oninput="updateScheduleField(${gi},${ri},'meetingDate',this.value)"></div>
+        <div><label>Note (e.g. Movie Day, Spring Break)</label><input type="text" value="${(row.note||'').replace(/"/g,'&quot;')}" oninput="updateScheduleField(${gi},${ri},'note',this.value)"></div>
+        <button class="ghost" style="flex:0 0 auto;" onclick="removeScheduleRow(${gi},${ri})">Remove</button>
+      </div>
+    `).join("");
+
+    const materialRows = g.materials.map((m, mi)=>`
+      <div class="row" style="align-items:flex-end;">
+        <div><label>Title</label><input type="text" value="${(m.title||'').replace(/"/g,'&quot;')}" oninput="updateMaterialField(${gi},${mi},'title',this.value)"></div>
+        <div><label>Type</label>
+          <select onchange="updateMaterialField(${gi},${mi},'type',this.value)">
+            <option value="lesson-pdf" ${m.type==='lesson-pdf'?'selected':''}>Lesson PDF</option>
+            <option value="audio" ${m.type==='audio'?'selected':''}>Audiobook</option>
+            <option value="video" ${m.type==='video'?'selected':''}>YouTube / video</option>
+            <option value="link" ${m.type==='link'?'selected':''}>Other link</option>
+          </select>
+        </div>
+        ${m.type==='uploaded' ? `<div><label>File</label><div class="small-note" style="margin-top:9px;">${m.title||'Uploaded file'} (uploaded)</div></div>` :
+          `<div><label>URL</label><input type="text" value="${(m.url||'').replace(/"/g,'&quot;')}" placeholder="https://..." oninput="updateMaterialField(${gi},${mi},'url',this.value)"></div>`}
+        <button class="ghost" style="flex:0 0 auto;" onclick="removeMaterial(${gi},${mi})">Remove</button>
+      </div>
+    `).join("");
+
+    return `<div class="card">
+      <div class="row">
+        <div><label>Group name</label><input type="text" value="${(g.name||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'name',this.value)"></div>
+        <div><label>Book title</label><input type="text" value="${(g.bookTitle||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'bookTitle',this.value)"></div>
+      </div>
+      <div class="row">
+        <div><label>Meeting info</label><input type="text" value="${(g.meetingInfo||'').replace(/"/g,'&quot;')}" placeholder="e.g. Every other Friday at 10:00 am" oninput="updateGroupField(${gi},'meetingInfo',this.value)"></div>
+        <div><label>Zoom link</label><input type="text" value="${(g.zoomLink||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'zoomLink',this.value)"></div>
+        <div><label>Zoom passcode</label><input type="text" value="${(g.zoomPasscode||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'zoomPasscode',this.value)"></div>
+      </div>
+
+      <label style="margin-top:16px;">Weekly schedule</label>
+      ${scheduleRows}
+      <button class="ghost" style="margin-top:8px;" onclick="addScheduleRow(${gi})">+ Add week</button>
+
+      <label style="margin-top:16px;">Lessons, PDFs & audio/video</label>
+      ${materialRows}
+      <div class="row" style="margin-top:6px;">
+        <button class="ghost" onclick="addMaterial(${gi})">+ Add a link</button>
+        <label class="ghost" style="display:inline-block;text-align:center;cursor:pointer;margin:0;">
+          + Upload a file
+          <input type="file" accept="application/pdf,image/*,audio/*" style="display:none;" onchange="uploadMaterialFile(${gi}, this)">
+        </label>
+      </div>
+
+      <div style="margin-top:16px;"><button class="ghost" onclick="removeBookClubGroup(${gi})">Remove this group</button></div>
+    </div>`;
+  }).join("");
+}
+
+function updateGroupField(gi, field, value){ window._bookClub.groups[gi][field] = value; }
+function updateScheduleField(gi, ri, field, value){ window._bookClub.groups[gi].schedule[ri][field] = value; }
+function updateMaterialField(gi, mi, field, value){ window._bookClub.groups[gi].materials[mi][field] = value; }
+
+function addBookClubGroup(){
+  window._bookClub.groups.push({
+    id:'g'+Date.now(), name:"New Group", bookTitle:"", meetingInfo:"", zoomLink:"", zoomPasscode:"",
+    schedule:[], materials:[]
+  });
+  renderBookClubAdmin();
+}
+function removeBookClubGroup(gi){
+  window._bookClub.groups.splice(gi,1);
+  renderBookClubAdmin();
+}
+function addScheduleRow(gi){
+  window._bookClub.groups[gi].schedule.push({weekOf:"", chapters:"", meetingDate:"", note:""});
+  renderBookClubAdmin();
+}
+function removeScheduleRow(gi, ri){
+  window._bookClub.groups[gi].schedule.splice(ri,1);
+  renderBookClubAdmin();
+}
+function addMaterial(gi){
+  window._bookClub.groups[gi].materials.push({title:"", url:"", type:"link"});
+  renderBookClubAdmin();
+}
+function removeMaterial(gi, mi){
+  window._bookClub.groups[gi].materials.splice(mi,1);
+  renderBookClubAdmin();
+}
+
+async function uploadMaterialFile(gi, inputEl){
+  const file = inputEl.files[0];
+  if(!file) return;
+  const adminKey = getAdminKey();
+  if(!adminKey){ alert("Paste your admin key at the top of this tab first."); inputEl.value=""; return; }
+  if(file.size > 8*1024*1024){ alert("That file is too large (over ~8MB)."); inputEl.value=""; return; }
+  bcStatus("Uploading "+file.name+"...");
+  try{
+    const dataBase64 = await fileToBase64(file);
+    const resp = await fetch("/.netlify/functions/bookclub-upload", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", "x-admin-key": adminKey},
+      body: JSON.stringify({ filename:file.name, mimeType:file.type||'application/octet-stream', dataBase64 })
+    });
+    if(!resp.ok){
+      let msg = "Upload failed.";
+      try{ const err = await resp.json(); if(err && err.error) msg = err.error; }catch(e){}
+      throw new Error(msg);
+    }
+    const data = await resp.json();
+    window._bookClub.groups[gi].materials.push({title:file.name, type:'uploaded', fileKey:data.key});
+    renderBookClubAdmin();
+    bcStatus("Uploaded "+file.name+" — remember to hit Save portal.");
+  }catch(e){
+    bcStatus(e.message || "Upload failed.", true);
+  }
+  inputEl.value = "";
+}
+
+async function loadBookClubAdmin(){
+  const adminKey = getAdminKey();
+  if(!adminKey){ alert("Paste your admin key at the top of this tab first."); return; }
+  bcStatus("Loading...");
+  try{
+    const resp = await fetch("/.netlify/functions/bookclub-data", { headers:{ "x-admin-key": adminKey } });
+    if(!resp.ok){
+      let msg = "Couldn't load the portal.";
+      try{ const err = await resp.json(); if(err && err.error) msg = err.error; }catch(e){}
+      throw new Error(msg);
+    }
+    const data = await resp.json();
+    if(data && Array.isArray(data.groups) && data.groups.length){
+      window._bookClub = data;
+      bcStatus("Loaded the saved portal.");
+    }else{
+      bcStatus("Nothing saved yet — showing starter data pulled from your outline. Double-check every date and link before saving.");
+    }
+    renderBookClubAdmin();
+  }catch(e){
+    bcStatus(e.message || "Couldn't load the portal.", true);
+  }
+}
+
+async function saveBookClub(){
+  const adminKey = getAdminKey();
+  if(!adminKey){ alert("Paste your admin key at the top of this tab first."); return; }
+  bcStatus("Saving...");
+  try{
+    const resp = await fetch("/.netlify/functions/save-bookclub", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", "x-admin-key": adminKey},
+      body: JSON.stringify(window._bookClub)
+    });
+    if(!resp.ok){
+      let msg = "Couldn't save the portal.";
+      try{ const err = await resp.json(); if(err && err.error) msg = err.error; }catch(e){}
+      throw new Error(msg);
+    }
+    bcStatus("Saved. The live portal at /book-club.html is up to date.");
+  }catch(e){
+    bcStatus(e.message || "Couldn't save the portal.", true);
+  }
+}
+
+renderBookClubAdmin();
 
 init();
 </script>

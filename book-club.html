@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book Club Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F7F3E9; --ink:#21262B; --ink-soft:#5B6169;
+    --forest:#2F4B3C; --forest-soft:#E4EBE5;
+    --blue:#2E4C6D; --blue-soft:#E3E9EF;
+    --gold:#C08A2E; --gold-soft:#F5E9D2;
+    --rust:#AE4E38; --rust-soft:#F3E1D9;
+    --line:#DDD5C2; --card:#FFFEFB;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;}
+  h1,h2,h3{font-family:'Fraunces',serif;}
+  .wrap{max-width:900px;margin:0 auto;padding:24px 18px 60px;}
+  .hero{background:var(--forest);color:var(--paper);border-radius:18px;padding:26px;margin-bottom:20px;}
+  .hero h1{font-size:26px;margin:0 0 6px;font-weight:600;}
+  .hero .sub{opacity:.85;font-size:14px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;}
+  .gate{max-width:380px;margin:60px auto;text-align:center;}
+  .gate input{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;margin-top:14px;background:var(--paper);color:var(--ink);}
+  .gate button{margin-top:12px;width:100%;}
+  button.primary{font-family:'Inter';font-weight:700;font-size:14px;background:var(--forest);color:var(--paper);border:none;padding:11px 18px;border-radius:9px;cursor:pointer;}
+  button.primary:hover{background:#26392e;}
+  button.ghost{font-family:'Inter';font-weight:600;font-size:12.5px;background:transparent;border:1px solid var(--line);color:var(--ink-soft);padding:7px 12px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block;}
+  button.ghost:hover{border-color:var(--forest);color:var(--forest);}
+  .error{color:var(--rust);font-size:13px;margin-top:10px;min-height:16px;}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab-btn{font-family:'Inter';font-size:13.5px;font-weight:600;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);cursor:pointer;}
+  .tab-btn.active{background:var(--forest);color:var(--paper);border-color:var(--forest);}
+  .group-panel{display:none;}
+  .group-panel.active{display:block;}
+  .book-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:4px;}
+  .book-head h2{font-size:22px;margin:0;}
+  .meeting-info{color:var(--ink-soft);font-size:13.5px;margin-top:4px;}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px;}
+  th{background:var(--gold-soft);color:#7a5a1c;text-align:left;padding:9px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tr.meeting-row td{background:var(--forest-soft);}
+  tr.note-row td{background:var(--rust-soft);font-weight:600;text-align:center;}
+  .mat-list{margin-top:10px;}
+  .mat-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);gap:10px;}
+  .mat-row:last-child{border-bottom:none;}
+  .mat-title{font-size:14px;}
+  .mat-type{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:var(--blue-soft);color:var(--blue);margin-right:8px;}
+  .small-note{font-size:12px;color:var(--ink-soft);margin-top:6px;}
+  #app{display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="gateWrap" class="gate">
+    <h1 class="display" style="font-size:24px;">🔒 Book Club Portal</h1>
+    <div class="small-note">Enter the password your book club leader shared with you.</div>
+    <input type="password" id="gatePassword" placeholder="Password">
+    <button class="primary" onclick="tryUnlock()">Enter</button>
+    <div class="error" id="gateError"></div>
+  </div>
+
+  <div id="app">
+    <div class="hero">
+      <h1>📚 Book Club Portal</h1>
+      <div class="sub">Meeting dates, chapters, and lesson materials for each group.</div>
+    </div>
+    <div class="tabs" id="groupTabs"></div>
+    <div id="groupPanels"></div>
+  </div>
+
+</div>
+
+<script>
+const TOKEN_KEY = 'bookclub-token';
+const EXPIRY_KEY = 'bookclub-token-expiry';
+
+function getStoredToken(){
+  const token = localStorage.getItem(TOKEN_KEY);
+  const expiry = Number(localStorage.getItem(EXPIRY_KEY) || 0);
+  if(token && expiry && Date.now() < expiry) return token;
+  return null;
+}
+
+async function tryUnlock(){
+  const pwd = document.getElementById('gatePassword').value;
+  const errEl = document.getElementById('gateError');
+  errEl.textContent = '';
+  if(!pwd){ errEl.textContent = 'Enter the password first.'; return; }
+  try{
+    const resp = await fetch('/.netlify/functions/bookclub-auth', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ password: pwd })
+    });
+    const data = await resp.json();
+    if(!resp.ok){ errEl.textContent = data.error || "That password didn't work."; return; }
+    localStorage.setItem(TOKEN_KEY, data.token);
+    localStorage.setItem(EXPIRY_KEY, String(data.expiry));
+    loadPortal(data.token);
+  }catch(e){
+    errEl.textContent = "Couldn't reach the server — try again in a moment.";
+  }
+}
+
+document.getElementById('gatePassword').addEventListener('keydown', e=>{
+  if(e.key === 'Enter') tryUnlock();
+});
+
+function fmtDate(md){
+  if(!md) return '';
+  return md;
+}
+
+function renderPortal(data){
+  const groups = (data && data.groups) || [];
+  const tabsEl = document.getElementById('groupTabs');
+  const panelsEl = document.getElementById('groupPanels');
+
+  if(groups.length === 0){
+    panelsEl.innerHTML = "<div class='card'>Nothing's been posted here yet — check back soon.</div>";
+    return;
+  }
+
+  tabsEl.innerHTML = groups.map((g,i)=>`<button class="tab-btn ${i===0?'active':''}" data-idx="${i}">${g.name || 'Group '+(i+1)}</button>`).join("");
+  panelsEl.innerHTML = groups.map((g,i)=>{
+    const scheduleRows = (g.schedule||[]).map(row=>{
+      if(row.note && !row.chapters){
+        return `<tr class="note-row"><td colspan="3">${row.weekOf} — ${row.note}</td></tr>`;
+      }
+      return `<tr class="${row.meetingDate ? 'meeting-row':''}">
+        <td>${row.weekOf||''}${row.meetingDate ? ' <strong>(meets '+row.meetingDate+')</strong>' : ''}</td>
+        <td>${row.chapters||''}</td>
+        <td>${row.note||''}</td>
+      </tr>`;
+    }).join("");
+
+    const materials = (g.materials||[]).map(m=>{
+      const href = m.type==='uploaded'
+        ? `/.netlify/functions/bookclub-file?key=${encodeURIComponent(m.fileKey)}&token=${encodeURIComponent(getStoredToken()||'')}`
+        : m.url;
+      return `<div class="mat-row">
+        <div class="mat-title"><span class="mat-type">${(m.type||'link').replace('-',' ')}</span>${m.title||href}</div>
+        <a class="ghost" href="${href}" target="_blank" rel="noopener">Open</a>
+      </div>`;
+    }).join("") || "<div class='small-note'>Nothing posted here yet.</div>";
+
+    return `<div class="group-panel ${i===0?'active':''}" data-idx="${i}">
+      <div class="card">
+        <div class="book-head">
+          <div>
+            <h2>${g.bookTitle || ''}</h2>
+            <div class="meeting-info">${g.meetingInfo || ''}</div>
+          </div>
+          ${g.zoomLink ? `<a class="ghost" href="${g.zoomLink}" target="_blank" rel="noopener">Join Zoom${g.zoomPasscode ? ' · passcode '+g.zoomPasscode : ''}</a>` : ''}
+        </div>
+        <table>
+          <thead><tr><th>Week of</th><th>Chapters</th><th>Notes</th></tr></thead>
+          <tbody>${scheduleRows}</tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2 style="font-size:16px;">Lessons, PDFs & Audio/Video</h2>
+        <div class="mat-list">${materials}</div>
+      </div>
+    </div>`;
+  }).join("");
+
+  tabsEl.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      tabsEl.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      panelsEl.querySelectorAll('.group-panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      panelsEl.querySelector(`.group-panel[data-idx="${btn.dataset.idx}"]`).classList.add('active');
+    });
+  });
+}
+
+async function loadPortal(token){
+  try{
+    const resp = await fetch('/.netlify/functions/bookclub-data', {
+      headers:{ 'Authorization': 'Bearer ' + token }
+    });
+    if(resp.status === 401){
+      localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(EXPIRY_KEY);
+      document.getElementById('gateWrap').style.display = 'block';
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('gateError').textContent = 'Your session expired — enter the password again.';
+      return;
+    }
+    const data = await resp.json();
+    document.getElementById('gateWrap').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    renderPortal(data);
+  }catch(e){
+    document.getElementById('gateError').textContent = "Couldn't load the portal — try again in a moment.";
+  }
+}
+
+(function init(){
+  const token = getStoredToken();
+  if(token){ loadPortal(token); }
+})();
+</script>
+</body>
+</html>
