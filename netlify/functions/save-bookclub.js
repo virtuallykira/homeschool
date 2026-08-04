@@ -1,5 +1,14 @@
 const { getStore } = require("@netlify/blobs");
 
+function getBlobStore(name) {
+  const siteID = process.env.NETLIFY_SITE_ID || process.env.SITE_ID;
+  const token = process.env.NETLIFY_BLOBS_TOKEN;
+  if (siteID && token) {
+    return getStore({ name, siteID, token });
+  }
+  return getStore(name);
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
@@ -28,7 +37,7 @@ exports.handler = async (event) => {
   }
 
   try {
-    const store = getStore("bookclub");
+    const store = getBlobStore("bookclub");
     await store.set("portal-data", JSON.stringify(body));
     return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ok: true }) };
   } catch (e) {

@@ -1,6 +1,15 @@
 const { getStore } = require("@netlify/blobs");
 const crypto = require("crypto");
 
+function getBlobStore(name) {
+  const siteID = process.env.NETLIFY_SITE_ID || process.env.SITE_ID;
+  const token = process.env.NETLIFY_BLOBS_TOKEN;
+  if (siteID && token) {
+    return getStore({ name, siteID, token });
+  }
+  return getStore(name);
+}
+
 function sign(secret, expiry) {
   return crypto.createHmac("sha256", secret).update(String(expiry)).digest("hex");
 }
@@ -41,7 +50,7 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: "Missing key" };
   }
 
-  const store = getStore("bookclub-files");
+  const store = getBlobStore("bookclub-files");
   const blob = await store.get(key, { type: "arrayBuffer" });
   if (!blob) {
     return { statusCode: 404, body: "Not found" };

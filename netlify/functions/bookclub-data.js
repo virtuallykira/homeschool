@@ -1,6 +1,15 @@
 const { getStore } = require("@netlify/blobs");
 const crypto = require("crypto");
 
+function getBlobStore(name) {
+  const siteID = process.env.NETLIFY_SITE_ID || process.env.SITE_ID;
+  const token = process.env.NETLIFY_BLOBS_TOKEN;
+  if (siteID && token) {
+    return getStore({ name, siteID, token });
+  }
+  return getStore(name);
+}
+
 function sign(secret, expiry) {
   return crypto.createHmac("sha256", secret).update(String(expiry)).digest("hex");
 }
@@ -39,7 +48,7 @@ exports.handler = async (event) => {
   }
 
   try {
-    const store = getStore("bookclub");
+    const store = getBlobStore("bookclub");
     const raw = await store.get("portal-data");
     const data = raw ? JSON.parse(raw) : { groups: [] };
     return { statusCode: 200, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };

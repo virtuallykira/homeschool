@@ -1,5 +1,14 @@
 const { getStore } = require("@netlify/blobs");
 
+function getBlobStore(name) {
+  const siteID = process.env.NETLIFY_SITE_ID || process.env.SITE_ID;
+  const token = process.env.NETLIFY_BLOBS_TOKEN;
+  if (siteID && token) {
+    return getStore({ name, siteID, token });
+  }
+  return getStore(name);
+}
+
 const MODEL = "claude-sonnet-4-6";
 
 exports.handler = async (event) => {
@@ -94,7 +103,7 @@ Only fill in suggestedEvent when category is "event" (otherwise null), and only 
 
   const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${filename}`.replace(/[^a-zA-Z0-9._-]/g, "_");
   try {
-    const store = getStore("uploads");
+    const store = getBlobStore("uploads");
     const buffer = Buffer.from(dataBase64, "base64");
     await store.set(key, buffer, { metadata: { filename, mimeType, uploadedAt: new Date().toISOString() } });
   } catch (e) {
