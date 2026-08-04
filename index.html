@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Homeschool Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F7F3E9;
+    --ink:#21262B;
+    --ink-soft:#5B6169;
+    --forest:#2F4B3C;
+    --forest-soft:#E4EBE5;
+    --blue:#2E4C6D;
+    --blue-soft:#E3E9EF;
+    --gold:#C08A2E;
+    --gold-soft:#F5E9D2;
+    --rust:#AE4E38;
+    --rust-soft:#F3E1D9;
+    --line:#DDD5C2;
+    --card:#FFFEFB;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:transparent;
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{font-family:'Fraunces',serif;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .wrap{max-width:980px;margin:0 auto;padding:20px 18px 60px;}
+
+  /* header */
+  .hero{
+    background:var(--forest);
+    color:var(--paper);
+    border-radius:18px;
+    padding:26px 26px 22px;
+    margin-bottom:18px;
+    position:relative;
+    overflow:hidden;
+  }
+  .hero::after{
+    content:"";
+    position:absolute; right:-40px; top:-40px;
+    width:180px;height:180px;border-radius:50%;
+    background:rgba(255,255,255,0.06);
+  }
+  .hero h1{font-size:28px;margin:0 0 4px;font-weight:600;}
+  .hero .sub{opacity:.85;font-size:14px;margin-bottom:16px;}
+  .hero-stats{display:flex;gap:14px;flex-wrap:wrap;}
+  .stat{
+    background:rgba(255,255,255,0.09);
+    border:1px solid rgba(255,255,255,0.15);
+    border-radius:12px;
+    padding:10px 14px;
+    min-width:120px;
+  }
+  .stat .num{font-family:'Fraunces',serif;font-size:22px;font-weight:600;line-height:1;}
+  .stat .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.75;margin-top:4px;}
+
+  /* tabs */
+  .tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;}
+  .tab-btn{
+    font-family:'Inter';font-size:13.5px;font-weight:600;
+    padding:9px 14px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink-soft);cursor:pointer;
+    transition:.15s;
+  }
+  .tab-btn:hover{border-color:var(--forest);}
+  .tab-btn.active{background:var(--forest);color:var(--paper);border-color:var(--forest);}
+  .panel{display:none;}
+  .panel.active{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+    margin-bottom:14px;
+  }
+  .card h2{font-size:18px;margin:0 0 4px;}
+  .card .desc{color:var(--ink-soft);font-size:13px;margin-bottom:14px;}
+
+  label{font-size:12.5px;font-weight:600;color:var(--ink-soft);display:block;margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em;}
+  input[type=text],input[type=date],input[type=time],select,textarea{
+    width:100%;font-family:'Inter';font-size:14px;padding:9px 11px;
+    border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);
+  }
+  textarea{min-height:90px;resize:vertical;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+  .row > *{flex:1;min-width:160px;}
+
+  button.primary{
+    font-family:'Inter';font-weight:700;font-size:14px;
+    background:var(--forest);color:var(--paper);border:none;
+    padding:10px 18px;border-radius:9px;cursor:pointer;margin-top:12px;
+  }
+  button.primary:hover{background:#26392e;}
+  button.primary:disabled{opacity:.6;cursor:wait;}
+  button.ghost{
+    font-family:'Inter';font-weight:600;font-size:12.5px;
+    background:transparent;border:1px solid var(--line);color:var(--ink-soft);
+    padding:6px 11px;border-radius:8px;cursor:pointer;
+  }
+  button.ghost:hover{border-color:var(--forest);color:var(--forest);}
+
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em;}
+  .badge.off{background:var(--rust-soft);color:var(--rust);}
+  .badge.due{background:var(--gold-soft);color:var(--gold);}
+  .badge.note{background:var(--blue-soft);color:var(--blue);}
+
+  .ev-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);gap:10px;}
+  .ev-row:last-child{border-bottom:none;}
+  .ev-date{font-family:'IBM Plex Mono';font-size:12.5px;color:var(--ink-soft);min-width:96px;}
+  .ev-label{font-size:14px;flex:1;}
+
+  /* task list */
+  .task{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);}
+  .task:last-child{border-bottom:none;}
+  .task input[type=checkbox]{width:18px;height:18px;accent-color:var(--forest);flex-shrink:0;}
+  .task span{flex:1;font-size:14.5px;}
+  .task span.done{text-decoration:line-through;color:var(--ink-soft);}
+  .task button{background:none;border:none;color:var(--ink-soft);cursor:pointer;font-size:15px;}
+  .add-task{display:flex;gap:8px;margin-top:10px;}
+  .add-task input{flex:1;}
+  .add-task button{white-space:nowrap;}
+
+  .child-tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;}
+  .child-tag.micah{background:var(--blue-soft);color:var(--blue);}
+  .child-tag.aniyah{background:var(--forest-soft);color:var(--forest);}
+
+  .output{
+    background:var(--paper);border:1px dashed var(--line);border-radius:10px;
+    padding:14px 16px;margin-top:14px;font-size:14px;line-height:1.55;white-space:pre-wrap;
+  }
+  .output.loading{color:var(--ink-soft);font-style:italic;}
+  .small-note{font-size:12px;color:var(--ink-soft);margin-top:6px;}
+
+  .month-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;}
+  .month-chip{
+    min-width:78px;background:var(--paper);border:1px solid var(--line);border-radius:10px;
+    padding:8px 10px;text-align:center;flex-shrink:0;
+  }
+  .month-chip .m{font-size:11px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;}
+  .month-chip .d{font-family:'Fraunces';font-size:18px;font-weight:600;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>🎒 The Briscoe Homeschool Command Center</h1>
+    <div class="sub" id="todayLine">—</div>
+    <div class="hero-stats" id="heroStats"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="dash">Dashboard</button>
+    <button class="tab-btn" data-tab="micah">Micah's Day</button>
+    <button class="tab-btn" data-tab="lesson">Lesson Breakdown</button>
+    <button class="tab-btn" data-tab="ll">Learning Log Writer</button>
+    <button class="tab-btn" data-tab="bookclub">Book Club & Messages</button>
+    <button class="tab-btn" data-tab="calendar">Calendar Data</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="panel active" id="dash">
+    <div class="card">
+      <h2>This school year at a glance</h2>
+      <div class="desc">Aug 17, 2026 → June 9, 2027 · pulled from your calendar screenshots. Fix anything that's off in the Calendar Data tab.</div>
+      <div class="month-strip" id="monthStrip"></div>
+    </div>
+    <div class="card">
+      <h2>Coming up</h2>
+      <div class="desc">Next off-days, Learning Log due dates, and notes — soonest first.</div>
+      <div id="upcomingList"></div>
+    </div>
+    <div class="card">
+      <h2>Heads up</h2>
+      <div class="desc" style="margin-bottom:0;">
+        • I only found 4 Learning Log due dates in your screenshots (LL#1 Sept 29, LL#2 Dec 11, LL#3 Mar 18, LL#4 June 9), but your goals doc goes through LL#5 — check Canvas for a 5th due date and add it in Calendar Data.<br>
+        • "Blackout Practice" (Mon/Wed 6:30pm), "PAS Open Gym" (Fri 7:30pm) and "Tumbling Class" (Sat 1pm) show up almost every week — I'm reading these as Aniyah's cheer program. Evenings only, so they shouldn't conflict with morning book club.<br>
+        • Sept 9 aquarium trip is added as a homeschool-day note below.
+      </div>
+    </div>
+  </div>
+
+  <!-- MICAH'S DAY -->
+  <div class="panel" id="micah">
+    <div class="card">
+      <h2>Micah's Day</h2>
+      <div class="desc">Pick a date, check off homework and chores as he goes. Saves automatically for that day.</div>
+      <input type="date" id="micahDate">
+      <div id="micahDayNote" class="small-note"></div>
+
+      <label style="margin-top:16px;">Homework / Learning Tasks</label>
+      <div id="hwList"></div>
+      <div class="add-task">
+        <input type="text" id="hwInput" placeholder="e.g. Fishtank ELA — Ch.3 discussion + response paragraph">
+        <button class="ghost" onclick="addTask('hw')">+ Add</button>
+      </div>
+
+      <label style="margin-top:16px;">Chores</label>
+      <div id="choreList"></div>
+      <div class="add-task">
+        <input type="text" id="choreInput" placeholder="e.g. Feed the dog, tidy room">
+        <button class="ghost" onclick="addTask('chore')">+ Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LESSON BREAKDOWN -->
+  <div class="panel" id="lesson">
+    <div class="card">
+      <h2>Lesson / Unit Differentiator</h2>
+      <div class="desc">Paste a lesson, chapter, or whole unit. I'll split it into how to run it with Micah (8th, Core 5, independent/discussion-driven) and Aniyah (6th, Core 5, IEP — structured literacy, repetition, multisensory), and flag which Learning Log reading/writing goals it can count toward.</div>
+      <label>Who is this for?</label>
+      <select id="lessonWho">
+        <option value="both">Both Micah and Aniyah (differentiated)</option>
+        <option value="micah">Micah only</option>
+        <option value="aniyah">Aniyah only</option>
+      </select>
+      <label>Subject</label>
+      <select id="lessonSubject">
+        <option>ELA / Fishtank</option>
+        <option>History / Social Studies</option>
+        <option>Science</option>
+        <option>Math</option>
+        <option>Other / Cross-curricular</option>
+      </select>
+      <label>Paste the lesson, chapter, or unit description</label>
+      <textarea id="lessonInput" placeholder="e.g. Fishtank Unit: Bridge to Terabithia, Ch. 5-6 — the friendship between Jess and Leslie, imagination as an escape..."></textarea>
+      <button class="primary" onclick="runLesson()">Break it down</button>
+      <div id="lessonOutput" class="output" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- LEARNING LOG WRITER -->
+  <div class="panel" id="ll">
+    <div class="card">
+      <h2>Learning Log Writer</h2>
+      <div class="desc">Jot down what actually happened this period in plain bullet points — I'll turn it into a natural, specific Learning Log entry (what was learned, how, and what skills were practiced) in your voice, not generated-sounding.</div>
+      <div class="row">
+        <div><label>Child</label>
+          <select id="llChild"><option value="micah">Micah (8th)</option><option value="aniyah">Aniyah (6th, IEP)</option></select>
+        </div>
+        <div><label>Learning Log #</label>
+          <select id="llNumber"><option>LL #1</option><option>LL #2</option><option>LL #3</option><option>LL #4</option><option>LL #5</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label>Period start</label><input type="date" id="llStart"></div>
+        <div><label>Period end</label><input type="date" id="llEnd"></div>
+      </div>
+      <label>What did reading look like this period? (books, articles, discussions)</label>
+      <textarea id="llReading" placeholder="- Read Ch 5-6 of Bridge to Terabithia aloud, discussed grief and imagination&#10;- Vocabulary: elegy, solace..."></textarea>
+      <label>What did writing look like?</label>
+      <textarea id="llWriting" placeholder="- Response paragraph on Jess's friendship with Leslie&#10;- Drafted museum exhibit label..."></textarea>
+      <label>Math / other notes (optional)</label>
+      <textarea id="llMath" placeholder="- School curriculum, unit on ratios, 30 min daily..."></textarea>
+      <button class="primary" onclick="runLL()">Build the log</button>
+      <div class="small-note">Builds one row per instructional weekday in the period (skipping weekends, marking off-days and on-campus days automatically from your Calendar Data) and formats it as Date / Status / Narrative — tab-separated so you can paste it straight into the Google Sheet.</div>
+      <div id="llOutput" class="output" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- BOOK CLUB -->
+  <div class="panel" id="bookclub">
+    <div class="card">
+      <h2>Book Club Schedule</h2>
+      <div class="desc">Micah's book club: every other Friday, 10am. Aniyah's: every other Wednesday, 10am. Set one confirmed date for each and I'll project the rest of the year.</div>
+      <div class="row">
+        <div><label>Micah — a confirmed Friday date</label><input type="date" id="micahBCAnchor"></div>
+        <div><label>Aniyah — a confirmed Wednesday date</label><input type="date" id="aniyahBCAnchor"></div>
+      </div>
+      <button class="ghost" onclick="computeBookClub()">Show upcoming dates</button>
+      <div id="bcDates" style="margin-top:12px;"></div>
+    </div>
+    <div class="card">
+      <h2>Write a Parent Reminder Message</h2>
+      <div class="desc">Quick draft for group text, email, or the class WhatsApp/Canvas message.</div>
+      <div class="row">
+        <div><label>Which book club</label>
+          <select id="msgWhich"><option>Micah's book club</option><option>Aniyah's book club</option></select>
+        </div>
+        <div><label>Tone</label>
+          <select id="msgTone"><option>Warm & casual</option><option>Short & to-the-point</option></select>
+        </div>
+      </div>
+      <label>Date/time (or leave blank to use the next upcoming one above)</label>
+      <input type="text" id="msgDate" placeholder="e.g. Friday, Sept 19 at 10am">
+      <label>Anything specific to mention? (location, book, snack signup, etc.)</label>
+      <textarea id="msgExtra" placeholder="e.g. We're discussing Ch 1-4 of The Wild Robot, meeting at the Parent Center, Maria's bringing snacks this time"></textarea>
+      <button class="primary" onclick="runMessage()">Draft the message</button>
+      <div id="msgOutput" class="output" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- CALENDAR DATA -->
+  <div class="panel" id="calendar">
+    <div class="card">
+      <h2>Calendar Data</h2>
+      <div class="desc">Everything below was pulled from your calendar screenshots + handbook. Add, fix, or remove anything — this feeds the Dashboard and day counts.</div>
+      <div id="eventEditList"></div>
+      <div class="row" style="margin-top:14px;">
+        <div><label>Start date</label><input type="date" id="newEvStart"></div>
+        <div><label>End date (same as start if 1 day)</label><input type="date" id="newEvEnd"></div>
+        <div><label>Type</label>
+          <select id="newEvType"><option value="off">No school / off day</option><option value="due">Learning Log due</option><option value="note">Note / event</option></select>
+        </div>
+      </div>
+      <label>Label</label>
+      <input type="text" id="newEvLabel" placeholder="e.g. Field trip, No School (PD), LL #5 Due">
+      <button class="primary" onclick="addEvent()">Add to calendar</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ---------- Data ---------- */
+const YEAR_START = "2026-08-17";
+const YEAR_END = "2027-06-09";
+
+// weekday numbers: 0=Sun..6=Sat
+const MICAH_HOMESCHOOL_DAYS = [3,4,5];   // Wed, Thu, Fri
+const ANIYAH_HOMESCHOOL_DAYS = [1,2,3];  // Mon, Tue, Wed
+const MICAH_SCHOOL_DAYS = [1,2];         // Mon, Tue
+const ANIYAH_SCHOOL_DAYS = [4,5];        // Thu, Fri
+
+const DEFAULT_EVENTS = [
+  {start:"2026-08-17", end:"2026-08-21", type:"note", label:"At-home instruction (back to school)"},
+  {start:"2026-09-07", end:"2026-09-07", type:"off", label:"No School"},
+  {start:"2026-09-09", end:"2026-09-09", type:"note", label:"Aquarium field trip (homeschool day)"},
+  {start:"2026-09-11", end:"2026-09-11", type:"off", label:"No School (PD)"},
+  {start:"2026-09-29", end:"2026-09-29", type:"due", label:"Learning Log #1 Due"},
+  {start:"2026-10-09", end:"2026-10-09", type:"off", label:"No School (PD)"},
+  {start:"2026-11-02", end:"2026-11-02", type:"off", label:"No School (PD)"},
+  {start:"2026-11-11", end:"2026-11-11", type:"off", label:"No School — Veterans Day"},
+  {start:"2026-11-23", end:"2026-11-27", type:"off", label:"Thanksgiving Break"},
+  {start:"2026-12-11", end:"2026-12-11", type:"due", label:"Learning Log #2 Due"},
+  {start:"2026-12-17", end:"2026-12-17", type:"note", label:"Last day of school before Winter Break"},
+  {start:"2026-12-18", end:"2026-12-18", type:"off", label:"No School (PD)"},
+  {start:"2026-12-21", end:"2027-01-01", type:"off", label:"Winter Break"},
+  {start:"2027-01-04", end:"2027-01-08", type:"off", label:"No School (PD)"},
+  {start:"2027-01-11", end:"2027-01-11", type:"note", label:"First day of 2nd semester"},
+  {start:"2027-01-18", end:"2027-01-18", type:"off", label:"No School — MLK Jr. Day"},
+  {start:"2027-02-05", end:"2027-02-05", type:"off", label:"No School (PD)"},
+  {start:"2027-02-15", end:"2027-02-16", type:"off", label:"No School — Presidents' Day"},
+  {start:"2027-03-18", end:"2027-03-18", type:"due", label:"Learning Log #3 Due"},
+  {start:"2027-03-19", end:"2027-03-19", type:"off", label:"No School (PD)"},
+  {start:"2027-03-22", end:"2027-03-26", type:"off", label:"Spring Break"},
+  {start:"2027-03-31", end:"2027-03-31", type:"off", label:"No School"},
+  {start:"2027-05-07", end:"2027-05-07", type:"off", label:"No School (PD)"},
+  {start:"2027-06-09", end:"2027-06-09", type:"due", label:"Learning Log #4 Due — Last Day of School"},
+];
+
+let events = [];
+
+function dstr(d){return d.toISOString().slice(0,10);}
+function parseD(s){return new Date(s+"T00:00:00");}
+function fmtShort(s){
+  const d=parseD(s);
+  return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+}
+function isOffDay(dateStr){
+  return events.some(e=>e.type==="off" && dateStr>=e.start && dateStr<=e.end);
+}
+
+async function loadEvents(){
+  try{
+    const r = await window.storage.get('calendar-events');
+    events = r ? JSON.parse(r.value) : DEFAULT_EVENTS;
+  }catch(e){ events = DEFAULT_EVENTS; }
+}
+async function saveEvents(){
+  try{ await window.storage.set('calendar-events', JSON.stringify(events)); }catch(e){}
+}
+
+/* ---------- init ---------- */
+async function init(){
+  await loadEvents();
+  document.getElementById('todayLine').textContent =
+    "Today is " + new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}) +
+    " · School year runs " + fmtShort(YEAR_START) + " → " + fmtShort(YEAR_END);
+  renderHeroStats();
+  renderMonthStrip();
+  renderUpcoming();
+  renderEventEditList();
+
+  const today = new Date();
+  const iso = dstr(today);
+  document.getElementById('micahDate').value = iso >= YEAR_START && iso<=YEAR_END ? iso : YEAR_START;
+  loadMicahDay();
+}
+
+function countDays(homeschoolDays){
+  let start=parseD(YEAR_START), end=parseD(YEAR_END);
+  let total=0, off=0;
+  for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+    const wd = d.getDay();
+    if(homeschoolDays.includes(wd)){
+      total++;
+      if(isOffDay(dstr(d))) off++;
+    }
+  }
+  return {total, off, remaining: total-off};
+}
+
+function renderHeroStats(){
+  const m = countDays(MICAH_HOMESCHOOL_DAYS);
+  const a = countDays(ANIYAH_HOMESCHOOL_DAYS);
+  const nextDue = events.filter(e=>e.type==="due" && e.start>=dstr(new Date())).sort((x,y)=>x.start.localeCompare(y.start))[0];
+  const html = `
+    <div class="stat"><div class="num">${m.remaining}</div><div class="lbl">Micah homeschool days left</div></div>
+    <div class="stat"><div class="num">${a.remaining}</div><div class="lbl">Aniyah homeschool days left</div></div>
+    <div class="stat"><div class="num">${nextDue? fmtShort(nextDue.start) : "—"}</div><div class="lbl">Next Learning Log due</div></div>
+  `;
+  document.getElementById('heroStats').innerHTML = html;
+}
+
+function renderMonthStrip(){
+  const months = [];
+  let d = parseD(YEAR_START);
+  const end = parseD(YEAR_END);
+  while(d<=end){
+    const label = d.toLocaleDateString('en-US',{month:'short',year:'2-digit'});
+    const offCount = events.filter(e=>e.type==="off" &&
+      (parseD(e.start).getMonth()===d.getMonth() || parseD(e.end).getMonth()===d.getMonth()) &&
+      parseD(e.start).getFullYear()===d.getFullYear()
+    ).length;
+    months.push(`<div class="month-chip"><div class="m">${label}</div><div class="d">${offCount}</div><div class="m">off events</div></div>`);
+    d.setMonth(d.getMonth()+1);
+  }
+  document.getElementById('monthStrip').innerHTML = months.join("");
+}
+
+function renderUpcoming(){
+  const todayIso = dstr(new Date());
+  const upcoming = events.filter(e=>e.end>=todayIso).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,10);
+  if(upcoming.length===0){ document.getElementById('upcomingList').innerHTML = "<div class='small-note'>Nothing upcoming on the books.</div>"; return; }
+  document.getElementById('upcomingList').innerHTML = upcoming.map(e=>`
+    <div class="ev-row">
+      <span class="ev-date">${fmtShort(e.start)}${e.end!==e.start ? " → "+fmtShort(e.end) : ""}</span>
+      <span class="ev-label">${e.label}</span>
+      <span class="badge ${e.type}">${e.type==='off'?'Off':e.type==='due'?'LL Due':'Note'}</span>
+    </div>
+  `).join("");
+}
+
+function renderEventEditList(){
+  const sorted = [...events].sort((a,b)=>a.start.localeCompare(b.start));
+  document.getElementById('eventEditList').innerHTML = sorted.map((e,idx)=>{
+    const realIdx = events.indexOf(e);
+    return `<div class="ev-row">
+      <span class="ev-date">${fmtShort(e.start)}${e.end!==e.start ? " → "+fmtShort(e.end) : ""}</span>
+      <span class="ev-label">${e.label}</span>
+      <span class="badge ${e.type}">${e.type==='off'?'Off':e.type==='due'?'LL Due':'Note'}</span>
+      <button class="ghost" onclick="removeEvent(${realIdx})">Remove</button>
+    </div>`;
+  }).join("");
+}
+
+async function addEvent(){
+  const start = document.getElementById('newEvStart').value;
+  const end = document.getElementById('newEvEnd').value || start;
+  const type = document.getElementById('newEvType').value;
+  const label = document.getElementById('newEvLabel').value.trim();
+  if(!start || !label){ alert("Add a date and a label first."); return; }
+  events.push({start,end,type,label});
+  await saveEvents();
+  document.getElementById('newEvStart').value="";
+  document.getElementById('newEvEnd').value="";
+  document.getElementById('newEvLabel').value="";
+  renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip();
+}
+async function removeEvent(idx){
+  events.splice(idx,1);
+  await saveEvents();
+  renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip();
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* ---------- Micah's Day ---------- */
+document.getElementById('micahDate').addEventListener('change', loadMicahDay);
+
+async function loadMicahDay(){
+  const date = document.getElementById('micahDate').value;
+  const wd = parseD(date).getDay();
+  const noteBits = [];
+  if(isOffDay(date)) noteBits.push("No school today.");
+  if(MICAH_SCHOOL_DAYS.includes(wd)) noteBits.push("Micah's on campus today.");
+  if(MICAH_HOMESCHOOL_DAYS.includes(wd)) noteBits.push("Homeschool day.");
+  document.getElementById('micahDayNote').textContent = noteBits.join(" ");
+
+  let data = {hw:[], chore:[]};
+  try{
+    const r = await window.storage.get('micah-day:'+date);
+    if(r) data = JSON.parse(r.value);
+  }catch(e){}
+  window._micahDay = data;
+  renderTasks();
+}
+
+function renderTasks(){
+  const d = window._micahDay;
+  document.getElementById('hwList').innerHTML = d.hw.map((t,i)=>`
+    <div class="task">
+      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('hw',${i})">
+      <span class="${t.done?'done':''}">${t.text}</span>
+      <button onclick="deleteTask('hw',${i})">✕</button>
+    </div>`).join("") || "<div class='small-note'>No homework added yet for this day.</div>";
+  document.getElementById('choreList').innerHTML = d.chore.map((t,i)=>`
+    <div class="task">
+      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('chore',${i})">
+      <span class="${t.done?'done':''}">${t.text}</span>
+      <button onclick="deleteTask('chore',${i})">✕</button>
+    </div>`).join("") || "<div class='small-note'>No chores added yet for this day.</div>";
+}
+
+async function saveMicahDay(){
+  const date = document.getElementById('micahDate').value;
+  try{ await window.storage.set('micah-day:'+date, JSON.stringify(window._micahDay)); }catch(e){}
+}
+
+function addTask(kind){
+  const inputId = kind==='hw' ? 'hwInput' : 'choreInput';
+  const val = document.getElementById(inputId).value.trim();
+  if(!val) return;
+  window._micahDay[kind==='hw'?'hw':'chore'].push({text:val, done:false});
+  document.getElementById(inputId).value = "";
+  renderTasks();
+  saveMicahDay();
+}
+function toggleTask(kind, idx){
+  const arr = window._micahDay[kind==='hw'?'hw':'chore'];
+  arr[idx].done = !arr[idx].done;
+  renderTasks();
+  saveMicahDay();
+}
+function deleteTask(kind, idx){
+  const arr = window._micahDay[kind==='hw'?'hw':'chore'];
+  arr.splice(idx,1);
+  renderTasks();
+  saveMicahDay();
+}
+
+/* ---------- AI helper ---------- */
+async function callClaude(systemPrompt, userPrompt){
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({
+      model:"claude-sonnet-4-6",
+      max_tokens:1500,
+      system: systemPrompt,
+      messages:[{role:"user", content:userPrompt}]
+    })
+  });
+  const data = await response.json();
+  return (data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+}
+
+/* ---------- Lesson Breakdown ---------- */
+async function runLesson(){
+  const who = document.getElementById('lessonWho').value;
+  const subject = document.getElementById('lessonSubject').value;
+  const input = document.getElementById('lessonInput').value.trim();
+  if(!input){ alert("Paste a lesson or unit first."); return; }
+  const out = document.getElementById('lessonOutput');
+  out.style.display='block'; out.className='output loading'; out.textContent='Breaking this down...';
+
+  const system = `You are a homeschool planning assistant for a family in the Da Vinci Connect hybrid charter program.
+Micah: 8th grade (Core 5), strong reader, learns best through discussion, independent work, research, projects, and critical thinking. Working on organization, writing stamina, and long-term project planning.
+Aniyah: 6th grade (Core 5), has an IEP, performing below grade level in reading, writing, spelling, math, executive functioning. Possible dyslexia/ADHD profile. Needs structured literacy, repetition, multisensory supports, small chunks, visual supports, discussion before writing, hands-on activities. Prioritize growth, confidence, and mastery over completion.
+Family prefers Fishtank Learning style: literature-rich, discussion-based, project-based, real-world connections. Homeschool days require daily instruction in reading, writing, and math.
+When breaking down a lesson: give a short concrete plan (not vague), name specific discussion questions or activities, note approximate time, and briefly flag which Learning Log reading/writing goal(s) it could serve (e.g. "counts toward Key Ideas and Details / RI.1" or a writing standard) without inventing standards that don't fit.`;
+
+  const userMsg = `Subject: ${subject}
+Who this is for: ${who === 'both' ? 'both kids, differentiated' : who}
+Lesson/unit content:
+"""
+${input}
+"""
+Give me a practical breakdown I can actually run at home this week.`;
+
+  try{
+    const text = await callClaude(system, userMsg);
+    out.className='output';
+    out.textContent = text || "No response — try again.";
+  }catch(e){
+    out.className='output';
+    out.textContent = "Something went wrong reaching the AI. Try again in a moment.";
+  }
+}
+
+/* ---------- Learning Log Writer ---------- */
+function scheduleForChild(childKey){
+  return childKey==='micah'
+    ? {homeschool:MICAH_HOMESCHOOL_DAYS, campus:MICAH_SCHOOL_DAYS,
+       hsLabel:"Completed homeschool assignments (300 instructional minutes)",
+       campusLabel:"Attended on Campus (330 instructional minutes)"}
+    : {homeschool:ANIYAH_HOMESCHOOL_DAYS, campus:ANIYAH_SCHOOL_DAYS,
+       hsLabel:"Completed homeschool assignments (300 instructional minutes)",
+       campusLabel:"Attended on Campus (330 instructional minutes)"};
+}
+
+function offStatusFor(iso){
+  const ev = events.find(e=>e.type==="off" && iso>=e.start && iso<=e.end);
+  if(!ev) return "NO SCHOOL";
+  const reason = ev.label.replace(/^No School\s*(\(|—|-)?\s*/i,'').replace(/\)$/,'').trim();
+  return reason ? `NO SCHOOL (${reason.toUpperCase()})` : "NO SCHOOL";
+}
+
+function buildLLDaySkeleton(childKey, startIso, endIso){
+  const sched = scheduleForChild(childKey);
+  const days = [];
+  let d = parseD(startIso);
+  const end = parseD(endIso);
+  while(d<=end){
+    const wd = d.getDay();
+    const iso = dstr(d);
+    if(wd!==0 && wd!==6){
+      let status = "", needsNarrative = false;
+      if(isOffDay(iso)){
+        status = offStatusFor(iso);
+      }else if(sched.homeschool.includes(wd)){
+        status = sched.hsLabel; needsNarrative = true;
+      }else if(sched.campus.includes(wd)){
+        status = sched.campusLabel;
+      }
+      days.push({
+        iso,
+        dateLabel: d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}),
+        status, needsNarrative
+      });
+    }
+    d.setDate(d.getDate()+1);
+  }
+  return days;
+}
+
+async function runLL(){
+  const childKey = document.getElementById('llChild').value;
+  const childLabel = document.getElementById('llChild').selectedOptions[0].textContent;
+  const num = document.getElementById('llNumber').value;
+  const start = document.getElementById('llStart').value;
+  const end = document.getElementById('llEnd').value;
+  const reading = document.getElementById('llReading').value.trim();
+  const writing = document.getElementById('llWriting').value.trim();
+  const math = document.getElementById('llMath').value.trim();
+  if(!start || !end){ alert("Set a period start and end date first."); return; }
+  if(!reading && !writing && !math){ alert("Add at least a few notes on reading, writing, or math first."); return; }
+
+  const out = document.getElementById('llOutput');
+  out.style.display='block'; out.className='output loading'; out.innerHTML='Building the log...';
+
+  const skeleton = buildLLDaySkeleton(childKey, start, end);
+  const narrativeDays = skeleton.filter(d=>d.needsNarrative);
+
+  if(narrativeDays.length===0){
+    out.className='output';
+    out.textContent = "No homeschool instructional days fall in that date range — check the period dates and the child's schedule.";
+    return;
+  }
+
+  const system = `You write daily Learning Log narrative entries for a Da Vinci Connect homeschool family, matching the house style of their existing log: 2-4 plain, specific sentences per day covering what was read/discussed, any writing work, and what was covered in math or other subjects. Third person, past tense. Show real day-to-day progression (continuing a book, moving through chapters) instead of repeating the same phrasing every day. Never invent activities that weren't in the notes provided, and never add headers, bullets, or commentary — just the narrative sentences for each day.`;
+
+  const userMsg = `Child: ${childLabel}
+${num}, period ${start} to ${end}
+
+Reading notes for the whole period:
+${reading || '(none provided)'}
+
+Writing notes for the whole period:
+${writing || '(none provided)'}
+
+Math/other notes for the whole period:
+${math || '(none provided)'}
+
+Distribute this material across the following ${narrativeDays.length} homeschool instructional days, in order, showing reasonable progression. Reply with exactly ${narrativeDays.length} lines, one per day in this exact order, each formatted as:
+YYYY-MM-DD||narrative text for that day
+
+Dates in order: ${narrativeDays.map(d=>d.iso).join(", ")}
+Do not include anything else — no intro, no headers, no blank lines.`;
+
+  try{
+    const text = await callClaude(system, userMsg);
+    const narrativeByIso = {};
+    text.split("\n").forEach(line=>{
+      const m = line.match(/^(\d{4}-\d{2}-\d{2})\s*\|\|\s*(.+)$/);
+      if(m) narrativeByIso[m[1]] = m[2].trim();
+    });
+
+    const tsv = skeleton.map(d=>{
+      const narrative = d.needsNarrative ? (narrativeByIso[d.iso] || "") : "";
+      return [d.dateLabel, d.status, narrative].join("\t");
+    }).join("\n");
+    window._llLastTSV = tsv;
+
+    out.className='output';
+    out.innerHTML = "";
+    const pre = document.createElement('pre');
+    pre.style.margin = '0';
+    pre.style.whiteSpace = 'pre-wrap';
+    pre.style.fontFamily = "'IBM Plex Mono', monospace";
+    pre.style.fontSize = '12.5px';
+    pre.textContent = tsv;
+    out.appendChild(pre);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'ghost';
+    copyBtn.style.marginTop = '10px';
+    copyBtn.textContent = 'Copy for Google Sheets';
+    copyBtn.onclick = async ()=>{
+      try{
+        await navigator.clipboard.writeText(tsv);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(()=>{copyBtn.textContent='Copy for Google Sheets';}, 1500);
+      }catch(e){
+        alert("Couldn't copy automatically — select the text above and copy manually.");
+      }
+    };
+    out.appendChild(copyBtn);
+  }catch(e){
+    out.className='output';
+    out.textContent = "Something went wrong reaching the AI. Try again in a moment.";
+  }
+}
+
+/* ---------- Book Club ---------- */
+function computeBookClub(){
+  const micahAnchor = document.getElementById('micahBCAnchor').value;
+  const aniyahAnchor = document.getElementById('aniyahBCAnchor').value;
+  let html = "";
+  if(micahAnchor){
+    html += `<div><strong>Micah (Fridays, 10am):</strong> ${projectDates(micahAnchor,6).map(fmtShort).join(" · ")}</div>`;
+  }
+  if(aniyahAnchor){
+    html += `<div style="margin-top:8px;"><strong>Aniyah (Wednesdays, 10am):</strong> ${projectDates(aniyahAnchor,6).map(fmtShort).join(" · ")}</div>`;
+  }
+  if(!html) html = "<div class='small-note'>Enter at least one confirmed date above.</div>";
+  document.getElementById('bcDates').innerHTML = html;
+}
+function projectDates(anchorIso, count){
+  const out=[];
+  let d = parseD(anchorIso);
+  for(let i=0;i<count;i++){
+    out.push(dstr(d));
+    d.setDate(d.getDate()+14);
+  }
+  return out;
+}
+
+async function runMessage(){
+  const which = document.getElementById('msgWhich').value;
+  const tone = document.getElementById('msgTone').value;
+  const dateInput = document.getElementById('msgDate').value.trim();
+  const extra = document.getElementById('msgExtra').value.trim();
+  const out = document.getElementById('msgOutput');
+  out.style.display='block'; out.className='output loading'; out.textContent='Drafting...';
+
+  const system = `You draft short, friendly reminder messages from one homeschool parent to a group of other homeschool parents about a kids' book club meeting. Keep it brief — a text/group-chat length message, not an email essay. Match the requested tone exactly.`;
+  const userMsg = `Write a reminder message for: ${which}
+Tone: ${tone}
+Date/time: ${dateInput || "next upcoming meeting"}
+Details to include: ${extra || "none specific"}`;
+
+  try{
+    const text = await callClaude(system, userMsg);
+    out.className='output';
+    out.textContent = text || "No response — try again.";
+  }catch(e){
+    out.className='output';
+    out.textContent = "Something went wrong reaching the AI. Try again in a moment.";
+  }
+}
+
+init();
+</script>
+</body>
+</html>
