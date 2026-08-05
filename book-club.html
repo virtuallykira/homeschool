@@ -47,8 +47,7 @@
   th{background:#EFE6C8;color:#7a5a1c;text-align:left;padding:9px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
   td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
   tr.meeting-row td{background:var(--gold-soft);}
-  tr.break-row td{background:var(--blue-soft);font-weight:600;text-align:center;}
-  tr.note-row td{background:var(--rust-soft);font-weight:600;text-align:center;}
+  tr.break-row td{background:var(--blue-soft);}
   .legend{font-size:12px;color:var(--ink-soft);margin-top:10px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;}
   .legend-dot{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px;}
   .legend-dot.meeting{background:var(--gold-soft);border:1px solid var(--gold);}
@@ -151,19 +150,16 @@ function renderPortal(data){
   tabsEl.innerHTML = groups.map((g,i)=>`<button class="tab-btn ${i===0?'active':''}" data-idx="${i}">${g.name || 'Group '+(i+1)}</button>`).join("");
   panelsEl.innerHTML = groups.map((g,i)=>{
     const scheduleRows = (g.schedule||[]).map(row=>{
-      if(row.note && !row.chapters){
-        const cls = row.noteType === 'break' ? 'break-row' : 'note-row';
-        return `<tr class="${cls}"><td colspan="3">${row.weekOf} — ${row.note}</td></tr>`;
-      }
       const isMeeting = row.isMeeting || !!row.meetingDate; // meetingDate kept for old saved data
-      const audioHtml = row.audioLink ? `<a class="ghost" href="${row.audioLink}" target="_blank" rel="noopener">▶ Listen</a>` : '';
-      return `<tr class="${isMeeting ? 'meeting-row':''}">
+      const isBreak = row.noteType === 'break' && row.note;
+      const rowClass = isMeeting ? 'meeting-row' : (isBreak ? 'break-row' : '');
+      return `<tr class="${rowClass}">
         <td>${row.weekOf||''}</td>
         <td>${row.chapters||''}</td>
-        <td>${audioHtml}</td>
+        <td>${row.note||''}</td>
       </tr>`;
     }).join("");
-    const hasBreakRow = (g.schedule||[]).some(r=>r.note && !r.chapters && r.noteType==='break');
+    const hasBreakRow = (g.schedule||[]).some(r=>r.noteType==='break' && r.note);
 
     const materials = (g.materials||[]).map(m=>{
       const href = m.type==='uploaded'
@@ -198,8 +194,8 @@ function renderPortal(data){
           ${hasBreakRow ? `<span><span class="legend-dot break"></span>Blue = break / no reading</span>` : ''}
         </div>
         <table>
-          <colgroup><col style="width:150px;"><col><col style="width:100px;"></colgroup>
-          <thead><tr><th>Week of</th><th>Chapters</th><th>Audio</th></tr></thead>
+          <colgroup><col style="width:150px;"><col><col style="width:170px;"></colgroup>
+          <thead><tr><th>Week of</th><th>Chapters</th><th>Notes</th></tr></thead>
           <tbody>${scheduleRows}</tbody>
         </table>
       </div>
