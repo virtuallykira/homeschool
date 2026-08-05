@@ -43,11 +43,16 @@
   .book-head h2{font-size:22px;margin:0;}
   .meeting-info{color:var(--ink-soft);font-size:13.5px;margin-top:4px;}
   .reading-dates{font-size:13px;color:var(--forest);font-weight:600;margin-top:6px;}
-  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px;}
-  th{background:var(--gold-soft);color:#7a5a1c;text-align:left;padding:9px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px;margin-top:10px;}
+  th{background:#EFE6C8;color:#7a5a1c;text-align:left;padding:9px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;}
   td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
-  tr.meeting-row td{background:var(--forest-soft);}
+  tr.meeting-row td{background:var(--gold-soft);}
+  tr.break-row td{background:var(--blue-soft);font-weight:600;text-align:center;}
   tr.note-row td{background:var(--rust-soft);font-weight:600;text-align:center;}
+  .legend{font-size:12px;color:var(--ink-soft);margin-top:10px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;}
+  .legend-dot{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px;}
+  .legend-dot.meeting{background:var(--gold-soft);border:1px solid var(--gold);}
+  .legend-dot.break{background:var(--blue-soft);border:1px solid var(--blue);}
   .mat-list{margin-top:10px;}
   .mat-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);gap:10px;}
   .mat-row:last-child{border-bottom:none;}
@@ -147,14 +152,18 @@ function renderPortal(data){
   panelsEl.innerHTML = groups.map((g,i)=>{
     const scheduleRows = (g.schedule||[]).map(row=>{
       if(row.note && !row.chapters){
-        return `<tr class="note-row"><td colspan="3">${row.weekOf} — ${row.note}</td></tr>`;
+        const cls = row.noteType === 'break' ? 'break-row' : 'note-row';
+        return `<tr class="${cls}"><td colspan="3">${row.weekOf} — ${row.note}</td></tr>`;
       }
-      return `<tr class="${row.meetingDate ? 'meeting-row':''}">
-        <td>${row.weekOf||''}${row.meetingDate ? ' <strong>(meets '+row.meetingDate+')</strong>' : ''}</td>
+      const isMeeting = row.isMeeting || !!row.meetingDate; // meetingDate kept for old saved data
+      const audioHtml = row.audioLink ? `<a class="ghost" href="${row.audioLink}" target="_blank" rel="noopener">▶ Listen</a>` : '';
+      return `<tr class="${isMeeting ? 'meeting-row':''}">
+        <td>${row.weekOf||''}</td>
         <td>${row.chapters||''}</td>
-        <td>${row.note||''}</td>
+        <td>${audioHtml}</td>
       </tr>`;
     }).join("");
+    const hasBreakRow = (g.schedule||[]).some(r=>r.note && !r.chapters && r.noteType==='break');
 
     const materials = (g.materials||[]).map(m=>{
       const href = m.type==='uploaded'
@@ -184,8 +193,13 @@ function renderPortal(data){
           </div>
           ${g.zoomLink ? `<a class="ghost" href="${g.zoomLink}" target="_blank" rel="noopener">Join Zoom${g.zoomPasscode ? ' · passcode '+g.zoomPasscode : ''}</a>` : ''}
         </div>
+        <div class="legend">
+          <span><span class="legend-dot meeting"></span>Yellow = we meet that week</span>
+          ${hasBreakRow ? `<span><span class="legend-dot break"></span>Blue = break / no reading</span>` : ''}
+        </div>
         <table>
-          <thead><tr><th>Week of</th><th>Chapters</th><th>Notes</th></tr></thead>
+          <colgroup><col style="width:150px;"><col><col style="width:100px;"></colgroup>
+          <thead><tr><th>Week of</th><th>Chapters</th><th>Audio</th></tr></thead>
           <tbody>${scheduleRows}</tbody>
         </table>
       </div>
