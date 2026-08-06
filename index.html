@@ -197,6 +197,11 @@
       <div id="upcomingList"></div>
     </div>
     <div class="card">
+      <h2>Learning Log periods at a glance</h2>
+      <div class="desc">Each period runs from the day after the previous Learning Log was due (or the first day of school) through its own due date.</div>
+      <div id="llPeriodsList"></div>
+    </div>
+    <div class="card">
       <h2>Heads up</h2>
       <div class="desc" style="margin-bottom:0;">
         • I only found 4 Learning Log due dates in your screenshots (LL#1 Sept 29, LL#2 Dec 11, LL#3 Mar 18, LL#4 June 9), but your goals doc goes through LL#5 — check Canvas for a 5th due date and add it in Calendar Data.<br>
@@ -362,6 +367,10 @@
       </div>
       <div id="bcSaveStatus" class="small-note"></div>
     </div>
+    <div class="card">
+      <label style="margin:0 0 8px;">Jump to a group</label>
+      <div class="row" id="bcGroupNav" style="gap:8px;"></div>
+    </div>
     <div id="bcGroups"></div>
     <div class="card">
       <button class="ghost" onclick="addBookClubGroup()">+ Add another book club group</button>
@@ -473,6 +482,7 @@ async function init(){
   renderHeroStats();
   renderMonthStrip();
   renderUpcoming();
+  renderLLPeriods();
   renderEventEditList();
 
   const today = new Date();
@@ -485,8 +495,8 @@ async function init(){
   renderFiledList();
 }
 
-function countDays(homeschoolDays){
-  let start=parseD(YEAR_START), end=parseD(YEAR_END);
+function countDaysInRange(homeschoolDays, startIso, endIso){
+  let start=parseD(startIso), end=parseD(endIso);
   let total=0, off=0;
   for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
     const wd = d.getDay();
@@ -496,6 +506,42 @@ function countDays(homeschoolDays){
     }
   }
   return {total, off, remaining: total-off};
+}
+function countDays(homeschoolDays){
+  return countDaysInRange(homeschoolDays, YEAR_START, YEAR_END);
+}
+
+function computeLearningLogPeriods(){
+  const dueEvents = events.filter(e=>e.type==="due").sort((a,b)=>a.start.localeCompare(b.start));
+  let periodStart = YEAR_START;
+  return dueEvents.map((due, i)=>{
+    const periodEnd = due.start;
+    const numMatch = due.label.match(/#\s*(\d+)/);
+    const label = numMatch ? `Learning Log #${numMatch[1]}` : due.label;
+    const daysSpan = Math.round((parseD(periodEnd) - parseD(periodStart)) / 86400000) + 1;
+    const weeks = Math.round((daysSpan/7) * 10) / 10;
+    const micah = countDaysInRange(MICAH_HOMESCHOOL_DAYS, periodStart, periodEnd);
+    const aniyah = countDaysInRange(ANIYAH_HOMESCHOOL_DAYS, periodStart, periodEnd);
+    const result = { label, start: periodStart, end: periodEnd, weeks, micahDays: micah.remaining, aniyahDays: aniyah.remaining };
+    const next = new Date(parseD(periodEnd)); next.setDate(next.getDate()+1);
+    periodStart = dstr(next);
+    return result;
+  });
+}
+
+function renderLLPeriods(){
+  const periods = computeLearningLogPeriods();
+  const el = document.getElementById('llPeriodsList');
+  if(!el) return;
+  if(periods.length===0){ el.innerHTML = "<div class='small-note'>No Learning Log due dates found — add them in Calendar Data.</div>"; return; }
+  el.innerHTML = periods.map(p=>`
+    <div class="ev-row">
+      <span class="ev-date">${fmtShort(p.start)} → ${fmtShort(p.end)}</span>
+      <span class="ev-label">${p.label} · ${p.weeks} weeks</span>
+      <span class="badge note">Micah ${p.micahDays}d</span>
+      <span class="badge off">Aniyah ${p.aniyahDays}d</span>
+    </div>
+  `).join("");
 }
 
 function renderHeroStats(){
@@ -563,12 +609,12 @@ async function addEvent(){
   document.getElementById('newEvStart').value="";
   document.getElementById('newEvEnd').value="";
   document.getElementById('newEvLabel').value="";
-  renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip();
+  renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip(); renderLLPeriods();
 }
 async function removeEvent(idx){
   events.splice(idx,1);
   await saveEvents();
-  renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip();
+  renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip(); renderLLPeriods();
 }
 
 /* ---------- Tabs ---------- */
@@ -1088,7 +1134,7 @@ async function confirmUpload(id){
     if(!start || !label){ alert("Add a start date and a label first."); return; }
     events.push({start, end, type, label, fileKey: rec.key});
     await saveEvents();
-    renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip();
+    renderEventEditList(); renderUpcoming(); renderHeroStats(); renderMonthStrip(); renderLLPeriods();
     rec.filedAs = 'event';
   }else if(a.category==='lesson'){
     const subject = document.getElementById(`rev-subject-${id}`).value;
@@ -1235,11 +1281,27 @@ function bcStatus(msg, isError){
   el.style.color = isError ? 'var(--rust)' : 'var(--ink-soft)';
 }
 
+const BC_GROUP_COLORS = [
+  {border:'var(--forest)', bg:'var(--forest-soft)', text:'var(--forest)'},
+  {border:'var(--blue)', bg:'var(--blue-soft)', text:'var(--blue)'},
+  {border:'var(--gold)', bg:'var(--gold-soft)', text:'#7a5a1c'},
+  {border:'var(--rust)', bg:'var(--rust-soft)', text:'var(--rust)'}
+];
+
 function renderBookClubAdmin(){
+  const navEl = document.getElementById('bcGroupNav');
+  if(navEl){
+    navEl.innerHTML = window._bookClub.groups.map((g, gi)=>{
+      const c = BC_GROUP_COLORS[gi % BC_GROUP_COLORS.length];
+      return `<button class="ghost" style="border-color:${c.border};color:${c.text};" onclick="document.getElementById('bcgroup-${gi}').scrollIntoView({behavior:'smooth', block:'start'})">${g.name || 'Group '+(gi+1)}</button>`;
+    }).join("") || "<span class='small-note'>Add a group to see it listed here.</span>";
+  }
+
   const el = document.getElementById('bcGroups');
   el.innerHTML = window._bookClub.groups.map((g, gi)=>{
+    const c = BC_GROUP_COLORS[gi % BC_GROUP_COLORS.length];
     const scheduleRows = g.schedule.map((row, ri)=>`
-      <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;">
+      <div style="border:1px solid var(--line);border-left:4px solid ${c.border};border-radius:10px;padding:10px 12px;margin-top:8px;">
         <div class="row" style="align-items:flex-end;">
           <div><label>Week of</label><input type="text" value="${(row.weekOf||'').replace(/"/g,'&quot;')}" oninput="updateScheduleField(${gi},${ri},'weekOf',this.value)"></div>
           <div><label>Chapters (leave blank if none, e.g. a break week)</label><input type="text" value="${(row.chapters||'').replace(/"/g,'&quot;')}" oninput="updateScheduleField(${gi},${ri},'chapters',this.value)"></div>
@@ -1280,7 +1342,8 @@ function renderBookClubAdmin(){
       ? `<img src="/.netlify/functions/bookclub-file?key=${encodeURIComponent(g.coverKey)}&adminKey=${encodeURIComponent(getAdminKey())}" style="width:52px;height:74px;object-fit:cover;border-radius:5px;border:1px solid var(--line);" onerror="this.style.display='none'">`
       : (g.coverUrl ? `<img src="${g.coverUrl}" style="width:52px;height:74px;object-fit:cover;border-radius:5px;border:1px solid var(--line);" onerror="this.style.display='none'">` : '');
 
-    return `<div class="card">
+    return `<div class="card" id="bcgroup-${gi}" style="border-left:6px solid ${c.border};">
+      <div style="display:inline-block;background:${c.bg};color:${c.text};font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;padding:4px 11px;border-radius:999px;margin-bottom:10px;">Group ${gi+1}${g.name ? ' · '+g.name : ''}</div>
       <div class="row">
         <div><label>Group name</label><input type="text" value="${(g.name||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'name',this.value)"></div>
         <div><label>Book title</label><input type="text" value="${(g.bookTitle||'').replace(/"/g,'&quot;')}" oninput="updateGroupField(${gi},'bookTitle',this.value)"></div>
