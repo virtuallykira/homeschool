@@ -356,9 +356,9 @@
   <div class="panel" id="bcportal">
     <div class="card">
       <h2>Book Club Portal Editor</h2>
-      <div class="desc">This edits the public, password-protected portal other parents and kids can visit at <span class="mono">/book-club.html</span> — meeting dates, chapters, movie day, and a materials library per group. It's separate from everything else in this planner, which stays private to you.</div>
+      <div class="desc">This edits the public, password-protected portal other parents and kids can visit at <span class="mono">/book-club.html</span> — meeting dates, chapters, movie day, and a materials library per group. It's separate from everything else in this planner, which stays private to you. It always pulls in what's actually live before letting you edit or save, so you're never looking at stale data.</div>
       <label>Admin key</label>
-      <input type="text" id="bcAdminKey" placeholder="Paste the ADMIN_KEY you set in Netlify's environment variables">
+      <input type="text" id="bcAdminKey" placeholder="Paste the ADMIN_KEY you set in Netlify's environment variables — remembered after that">
       <div class="small-note">The portal's viewing password (<span class="mono">BOOKCLUB_PASSWORD</span>) and this editor's key (<span class="mono">ADMIN_KEY</span>) are both set as environment variables in Netlify — share the password with parents directly; keep the admin key to yourself.</div>
       <div class="row" style="margin-top:12px;">
         <button class="ghost" onclick="loadBookClubAdmin()">Load current portal</button>
@@ -634,6 +634,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab === 'bcportal') maybeAutoLoadBookClub();
   });
 });
 
@@ -1201,85 +1202,12 @@ function migrateBookClubData(data){
   });
 }
 
-function defaultBookClub(){
-  return { groups: [
-    {
-      id: 'g'+Date.now()+'a', name: "6th Grade Book Club", bookTitle: "The Outsiders",
-      coverUrl: "", coverKey: "", startDate: "", endDate: "",
-      meetingInfo: "Every other Friday at 10:00 am",
-      zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
-      zoomPasscode: "bookclub",
-      schedule: [
-        {weekOf:"2/24 - 2/28", chapters:"Chapter 1 (18 pages)", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"3/3 - 3/7", chapters:"Chapter 2 (17 pages)", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"3/10 - 3/14", chapters:"Chapters 3-4 (30 pages)", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"3/17 - 3/21", chapters:"Chapter 5 (16 pages)", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"3/24 - 3/28", chapters:"Chapter 6 (14 pages)", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"3/31 - 4/4", chapters:"Chapter 7 (18 pages)", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"4/7 - 4/11", chapters:"Chapters 8-9 (30 pages)", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"4/14 - 4/18", chapters:"", isMeeting:false, note:"Spring Break", noteType:"break"},
-        {weekOf:"4/21 - 4/25", chapters:"Chapters 10-11 (16 pages)", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"4/28 - 5/2", chapters:"Chapter 12 (14 pages)", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"5/5 - 5/9", chapters:"", isMeeting:false, note:"Movie Day", noteType:"event"},
-        {weekOf:"5/12 - 5/16", chapters:"", isMeeting:false, note:"Writing Week", noteType:"event"}
-      ],
-      materials: []
-    },
-    {
-      id: 'g'+Date.now()+'b', name: "4th Grade Book Club", bookTitle: "Where the Mountain Meets the Moon",
-      coverUrl: "", coverKey: "", startDate: "", endDate: "",
-      meetingInfo: "Every other Friday at 11:00 am",
-      zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
-      zoomPasscode: "bookclub",
-      schedule: [
-        {weekOf:"3/3 - 3/7", chapters:"Chapters 1-4", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"3/10 - 3/14", chapters:"Chapters 5-8", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"3/17 - 3/21", chapters:"Chapters 9-12", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"3/24 - 3/28", chapters:"Chapters 13-16", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"3/31 - 4/4", chapters:"Chapters 17-20", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"4/7 - 4/11", chapters:"Chapters 21-24", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"4/14 - 4/18", chapters:"", isMeeting:false, note:"Spring Break", noteType:"break"},
-        {weekOf:"4/21 - 4/25", chapters:"Chapters 25-28", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"4/28 - 5/2", chapters:"Chapters 29-32", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"5/5 - 5/9", chapters:"Chapters 33-36", isMeeting:true, note:"", noteType:"event"},
-        {weekOf:"5/12 - 5/16", chapters:"Chapters 37-42", isMeeting:false, note:"", noteType:"event"},
-        {weekOf:"5/19 - 5/23", chapters:"Chapters 43-48", isMeeting:true, note:"", noteType:"event"}
-      ],
-      materials: []
-    }
-  ]};
-}
-
-// Suggested new group per Tekira's request (Aug 6): Wednesday Book Club reading
-// The Giver, paced to finish inside the Learning Log #1 window (Aug 17 - Sep 29).
-// 23 chapters over 6 weeks (3+4+4+4+4+4), meeting every other Wednesday starting
-// 8/26, with a wrap-up week before the 9/29 LL1 due date. Review/edit before saving.
-function wednesdayGiverGroup(){
-  return {
-    id: 'g-wed-giver', name: "Wednesday Book Club", bookTitle: "The Giver",
-    coverUrl: "", coverKey: "", startDate: "2026-08-17", endDate: "2026-09-29",
-    meetingInfo: "Every other Wednesday at 10:00 am",
-    zoomLink: "https://us05web.zoom.us/j/87856155427?pwd=btJaRSAbUjuzO1TjLpNqXPSnERdH5N.1",
-    zoomPasscode: "bookclub",
-    schedule: [
-      {weekOf:"8/17 - 8/21", chapters:"Chapters 1-3", isMeeting:false, note:"", noteType:"event"},
-      {weekOf:"8/24 - 8/28", chapters:"Chapters 4-7", isMeeting:true, note:"", noteType:"event"},
-      {weekOf:"8/31 - 9/4", chapters:"Chapters 8-11", isMeeting:false, note:"", noteType:"event"},
-      {weekOf:"9/7 - 9/11", chapters:"Chapters 12-15", isMeeting:true, note:"", noteType:"event"},
-      {weekOf:"9/14 - 9/18", chapters:"Chapters 16-19", isMeeting:false, note:"", noteType:"event"},
-      {weekOf:"9/21 - 9/25", chapters:"Chapters 20-23", isMeeting:true, note:"", noteType:"event"},
-      {weekOf:"9/28 - 10/2", chapters:"", isMeeting:false, note:"Book finished — Learning Log #1 due 9/29", noteType:"event"}
-    ],
-    materials: []
-  };
-}
-function ensureWednesdayGiverGroup(){
-  const exists = window._bookClub.groups.some(g => g.id === 'g-wed-giver' || g.bookTitle === 'The Giver');
-  if(!exists) window._bookClub.groups.push(wednesdayGiverGroup());
-}
-
-window._bookClub = defaultBookClub();
-ensureWednesdayGiverGroup();
+// Starts empty on purpose — showing placeholder/starter groups here risked getting
+// saved over your real data if you edited or hit Save before loading what's actually
+// live (that's what happened with the Outsiders/Giver seed data before). The editor
+// now always pulls the real saved portal before you can touch or save anything.
+window._bookClub = { groups: [] };
+window._bcLoaded = false;
 
 function getAdminKey(){
   return document.getElementById('bcAdminKey').value.trim();
@@ -1289,6 +1217,22 @@ function bcStatus(msg, isError){
   const el = document.getElementById('bcSaveStatus');
   el.textContent = msg;
   el.style.color = isError ? 'var(--rust)' : 'var(--ink-soft)';
+}
+
+document.getElementById('bcAdminKey').addEventListener('input', e=>{
+  try{ localStorage.setItem('bc-admin-key', e.target.value.trim()); }catch(err){}
+});
+
+function maybeAutoLoadBookClub(){
+  if(window._bcLoaded) return;
+  let storedKey = '';
+  try{ storedKey = localStorage.getItem('bc-admin-key') || ''; }catch(e){}
+  if(storedKey){
+    document.getElementById('bcAdminKey').value = storedKey;
+    loadBookClubAdmin();
+  }else{
+    bcStatus("Paste your admin key above, then click \"Load current portal\" to pull in what's actually live before editing.");
+  }
 }
 
 const BC_GROUP_COLORS = [
@@ -1498,14 +1442,12 @@ async function loadBookClubAdmin(){
       throw new Error(msg);
     }
     const data = await resp.json();
-    if(data && Array.isArray(data.groups) && data.groups.length){
-      migrateBookClubData(data);
-      window._bookClub = data;
-      bcStatus("Loaded the saved portal — added a new Wednesday Book Club (The Giver) suggestion for you to review below.");
-    }else{
-      bcStatus("Nothing saved yet — showing starter data pulled from your outline. Double-check every date and link before saving.");
-    }
-    ensureWednesdayGiverGroup();
+    migrateBookClubData(data);
+    window._bookClub = (data && Array.isArray(data.groups)) ? data : { groups: [] };
+    window._bcLoaded = true;
+    bcStatus(window._bookClub.groups.length
+      ? `Loaded your saved portal — ${window._bookClub.groups.length} group(s). This matches what's live at /book-club.html.`
+      : "Nothing saved yet. Add a group below, then Save portal to publish it.");
     renderBookClubAdmin();
   }catch(e){
     bcStatus(e.message || "Couldn't load the portal.", true);
@@ -1515,6 +1457,10 @@ async function loadBookClubAdmin(){
 async function saveBookClub(){
   const adminKey = getAdminKey();
   if(!adminKey){ alert("Paste your admin key at the top of this tab first."); return; }
+  if(!window._bcLoaded){
+    alert("Click \"Load current portal\" first. Saving without loading would overwrite your live portal with an empty/incomplete copy.");
+    return;
+  }
   bcStatus("Saving...");
   try{
     const resp = await fetch("/.netlify/functions/save-bookclub", {
