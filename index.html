@@ -143,7 +143,7 @@
 
   .month-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;}
   .month-chip{
-    min-width:78px;background:var(--paper);border:1px solid var(--line);border-radius:10px;
+    min-width:96px;background:var(--paper);border:1px solid var(--line);border-radius:10px;
     padding:8px 10px;text-align:center;flex-shrink:0;
   }
   .month-chip .m{font-size:11px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;}
@@ -560,13 +560,23 @@ function renderMonthStrip(){
   const months = [];
   let d = parseD(YEAR_START);
   const end = parseD(YEAR_END);
+  const yearStart = parseD(YEAR_START), yearEnd = parseD(YEAR_END);
   while(d<=end){
     const label = d.toLocaleDateString('en-US',{month:'short',year:'2-digit'});
-    const offCount = events.filter(e=>e.type==="off" &&
-      (parseD(e.start).getMonth()===d.getMonth() || parseD(e.end).getMonth()===d.getMonth()) &&
-      parseD(e.start).getFullYear()===d.getFullYear()
-    ).length;
-    months.push(`<div class="month-chip"><div class="m">${label}</div><div class="d">${offCount}</div><div class="m">off events</div></div>`);
+    const monthStart = new Date(d.getFullYear(), d.getMonth(), 1);
+    const monthEnd = new Date(d.getFullYear(), d.getMonth()+1, 0);
+    const rangeStart = monthStart < yearStart ? yearStart : monthStart;
+    const rangeEnd = monthEnd > yearEnd ? yearEnd : monthEnd;
+    const micah = countDaysInRange(MICAH_HOMESCHOOL_DAYS, dstr(rangeStart), dstr(rangeEnd));
+    const aniyah = countDaysInRange(ANIYAH_HOMESCHOOL_DAYS, dstr(rangeStart), dstr(rangeEnd));
+    months.push(`<div class="month-chip">
+      <div class="m">${label}</div>
+      <div style="display:flex;gap:5px;justify-content:center;margin:4px 0 2px;">
+        <span class="child-tag micah">M ${micah.remaining}</span>
+        <span class="child-tag aniyah">A ${aniyah.remaining}</span>
+      </div>
+      <div class="m">school days</div>
+    </div>`);
     d.setMonth(d.getMonth()+1);
   }
   document.getElementById('monthStrip').innerHTML = months.join("");
