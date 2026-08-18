@@ -175,13 +175,11 @@
 
   <div class="tabs">
     <button class="tab-btn active" data-tab="dash">Dashboard</button>
-    <button class="tab-btn" data-tab="micah">Micah's Day</button>
+    <button class="tab-btn" data-tab="calendar">Calendar Data</button>
     <button class="tab-btn" data-tab="lesson">Lesson Breakdown</button>
     <button class="tab-btn" data-tab="ll">Learning Log Writer</button>
-    <button class="tab-btn" data-tab="bookclub">Book Club & Messages</button>
     <button class="tab-btn" data-tab="upload">Upload & File</button>
     <button class="tab-btn" data-tab="bcportal">Book Club Portal</button>
-    <button class="tab-btn" data-tab="calendar">Calendar Data</button>
   </div>
 
   <!-- DASHBOARD -->
@@ -211,27 +209,22 @@
     </div>
   </div>
 
-  <!-- MICAH'S DAY -->
-  <div class="panel" id="micah">
+  <!-- CALENDAR DATA -->
+  <div class="panel" id="calendar">
     <div class="card">
-      <h2>Micah's Day</h2>
-      <div class="desc">Pick a date, check off homework and chores as he goes. Saves automatically for that day.</div>
-      <input type="date" id="micahDate">
-      <div id="micahDayNote" class="small-note"></div>
-
-      <label style="margin-top:16px;">Homework / Learning Tasks</label>
-      <div id="hwList"></div>
-      <div class="add-task">
-        <input type="text" id="hwInput" placeholder="e.g. Fishtank ELA — Ch.3 discussion + response paragraph">
-        <button class="ghost" onclick="addTask('hw')">+ Add</button>
+      <h2>Calendar Data</h2>
+      <div class="desc">Everything below was pulled from your calendar screenshots + handbook. Add, fix, or remove anything — this feeds the Dashboard and day counts.</div>
+      <div id="eventEditList"></div>
+      <div class="row" style="margin-top:14px;">
+        <div><label>Start date</label><input type="date" id="newEvStart"></div>
+        <div><label>End date (same as start if 1 day)</label><input type="date" id="newEvEnd"></div>
+        <div><label>Type</label>
+          <select id="newEvType"><option value="off">No school / off day</option><option value="due">Learning Log due</option><option value="note">Note / event</option></select>
+        </div>
       </div>
-
-      <label style="margin-top:16px;">Chores</label>
-      <div id="choreList"></div>
-      <div class="add-task">
-        <input type="text" id="choreInput" placeholder="e.g. Feed the dog, tidy room">
-        <button class="ghost" onclick="addTask('chore')">+ Add</button>
-      </div>
+      <label>Label</label>
+      <input type="text" id="newEvLabel" placeholder="e.g. Field trip, No School (PD), LL #5 Due">
+      <button class="primary" onclick="addEvent()">Add to calendar</button>
     </div>
   </div>
 
@@ -294,38 +287,6 @@
     </div>
   </div>
 
-  <!-- BOOK CLUB -->
-  <div class="panel" id="bookclub">
-    <div class="card">
-      <h2>Book Club Schedule</h2>
-      <div class="desc">Micah's book club: every other Friday, 10am. Aniyah's: every other Wednesday, 10am. Set one confirmed date for each and I'll project the rest of the year.</div>
-      <div class="row">
-        <div><label>Micah — a confirmed Friday date</label><input type="date" id="micahBCAnchor"></div>
-        <div><label>Aniyah — a confirmed Wednesday date</label><input type="date" id="aniyahBCAnchor"></div>
-      </div>
-      <button class="ghost" onclick="computeBookClub()">Show upcoming dates</button>
-      <div id="bcDates" style="margin-top:12px;"></div>
-    </div>
-    <div class="card">
-      <h2>Write a Parent Reminder Message</h2>
-      <div class="desc">Quick draft for group text, email, or the class WhatsApp/Canvas message.</div>
-      <div class="row">
-        <div><label>Which book club</label>
-          <select id="msgWhich"><option>Micah's book club</option><option>Aniyah's book club</option></select>
-        </div>
-        <div><label>Tone</label>
-          <select id="msgTone"><option>Warm & casual</option><option>Short & to-the-point</option></select>
-        </div>
-      </div>
-      <label>Date/time (or leave blank to use the next upcoming one above)</label>
-      <input type="text" id="msgDate" placeholder="e.g. Friday, Sept 19 at 10am">
-      <label>Anything specific to mention? (location, book, snack signup, etc.)</label>
-      <textarea id="msgExtra" placeholder="e.g. We're discussing Ch 1-4 of The Wild Robot, meeting at the Parent Center, Maria's bringing snacks this time"></textarea>
-      <button class="primary" onclick="runMessage()">Draft the message</button>
-      <div id="msgOutput" class="output" style="display:none;"></div>
-    </div>
-  </div>
-
   <!-- UPLOAD & FILE -->
   <div class="panel" id="upload">
     <div class="card">
@@ -374,25 +335,6 @@
     <div id="bcGroups"></div>
     <div class="card">
       <button class="ghost" onclick="addBookClubGroup()">+ Add another book club group</button>
-    </div>
-  </div>
-
-  <!-- CALENDAR DATA -->
-  <div class="panel" id="calendar">
-    <div class="card">
-      <h2>Calendar Data</h2>
-      <div class="desc">Everything below was pulled from your calendar screenshots + handbook. Add, fix, or remove anything — this feeds the Dashboard and day counts.</div>
-      <div id="eventEditList"></div>
-      <div class="row" style="margin-top:14px;">
-        <div><label>Start date</label><input type="date" id="newEvStart"></div>
-        <div><label>End date (same as start if 1 day)</label><input type="date" id="newEvEnd"></div>
-        <div><label>Type</label>
-          <select id="newEvType"><option value="off">No school / off day</option><option value="due">Learning Log due</option><option value="note">Note / event</option></select>
-        </div>
-      </div>
-      <label>Label</label>
-      <input type="text" id="newEvLabel" placeholder="e.g. Field trip, No School (PD), LL #5 Due">
-      <button class="primary" onclick="addEvent()">Add to calendar</button>
     </div>
   </div>
 
@@ -484,11 +426,6 @@ async function init(){
   renderUpcoming();
   renderLLPeriods();
   renderEventEditList();
-
-  const today = new Date();
-  const iso = dstr(today);
-  document.getElementById('micahDate').value = iso >= YEAR_START && iso<=YEAR_END ? iso : YEAR_START;
-  loadMicahDay();
 
   await loadUploadsIndex();
   renderReviewList();
@@ -637,70 +574,6 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     if(btn.dataset.tab === 'bcportal') maybeAutoLoadBookClub();
   });
 });
-
-/* ---------- Micah's Day ---------- */
-document.getElementById('micahDate').addEventListener('change', loadMicahDay);
-
-async function loadMicahDay(){
-  const date = document.getElementById('micahDate').value;
-  const wd = parseD(date).getDay();
-  const noteBits = [];
-  if(isOffDay(date)) noteBits.push("No school today.");
-  if(MICAH_SCHOOL_DAYS.includes(wd)) noteBits.push("Micah's on campus today.");
-  if(MICAH_HOMESCHOOL_DAYS.includes(wd)) noteBits.push("Homeschool day.");
-  document.getElementById('micahDayNote').textContent = noteBits.join(" ");
-
-  let data = {hw:[], chore:[]};
-  try{
-    const raw = await storageGet('micah-day:'+date);
-    if(raw) data = JSON.parse(raw);
-  }catch(e){}
-  window._micahDay = data;
-  renderTasks();
-}
-
-function renderTasks(){
-  const d = window._micahDay;
-  document.getElementById('hwList').innerHTML = d.hw.map((t,i)=>`
-    <div class="task">
-      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('hw',${i})">
-      <span class="${t.done?'done':''}">${t.text}</span>
-      <button onclick="deleteTask('hw',${i})">✕</button>
-    </div>`).join("") || "<div class='small-note'>No homework added yet for this day.</div>";
-  document.getElementById('choreList').innerHTML = d.chore.map((t,i)=>`
-    <div class="task">
-      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('chore',${i})">
-      <span class="${t.done?'done':''}">${t.text}</span>
-      <button onclick="deleteTask('chore',${i})">✕</button>
-    </div>`).join("") || "<div class='small-note'>No chores added yet for this day.</div>";
-}
-
-async function saveMicahDay(){
-  const date = document.getElementById('micahDate').value;
-  await storageSet('micah-day:'+date, JSON.stringify(window._micahDay));
-}
-
-function addTask(kind){
-  const inputId = kind==='hw' ? 'hwInput' : 'choreInput';
-  const val = document.getElementById(inputId).value.trim();
-  if(!val) return;
-  window._micahDay[kind==='hw'?'hw':'chore'].push({text:val, done:false});
-  document.getElementById(inputId).value = "";
-  renderTasks();
-  saveMicahDay();
-}
-function toggleTask(kind, idx){
-  const arr = window._micahDay[kind==='hw'?'hw':'chore'];
-  arr[idx].done = !arr[idx].done;
-  renderTasks();
-  saveMicahDay();
-}
-function deleteTask(kind, idx){
-  const arr = window._micahDay[kind==='hw'?'hw':'chore'];
-  arr.splice(idx,1);
-  renderTasks();
-  saveMicahDay();
-}
 
 /* ---------- AI helper ---------- */
 async function callClaude(systemPrompt, userPrompt, maxTokens){
@@ -900,54 +773,6 @@ Do not include anything else — no intro, no headers, no blank lines.`;
       }
     };
     out.appendChild(copyBtn);
-  }catch(e){
-    out.className='output';
-    out.textContent = e.message || "Something went wrong reaching the AI. Try again in a moment.";
-  }
-}
-
-/* ---------- Book Club ---------- */
-function computeBookClub(){
-  const micahAnchor = document.getElementById('micahBCAnchor').value;
-  const aniyahAnchor = document.getElementById('aniyahBCAnchor').value;
-  let html = "";
-  if(micahAnchor){
-    html += `<div><strong>Micah (Fridays, 10am):</strong> ${projectDates(micahAnchor,6).map(fmtShort).join(" · ")}</div>`;
-  }
-  if(aniyahAnchor){
-    html += `<div style="margin-top:8px;"><strong>Aniyah (Wednesdays, 10am):</strong> ${projectDates(aniyahAnchor,6).map(fmtShort).join(" · ")}</div>`;
-  }
-  if(!html) html = "<div class='small-note'>Enter at least one confirmed date above.</div>";
-  document.getElementById('bcDates').innerHTML = html;
-}
-function projectDates(anchorIso, count){
-  const out=[];
-  let d = parseD(anchorIso);
-  for(let i=0;i<count;i++){
-    out.push(dstr(d));
-    d.setDate(d.getDate()+14);
-  }
-  return out;
-}
-
-async function runMessage(){
-  const which = document.getElementById('msgWhich').value;
-  const tone = document.getElementById('msgTone').value;
-  const dateInput = document.getElementById('msgDate').value.trim();
-  const extra = document.getElementById('msgExtra').value.trim();
-  const out = document.getElementById('msgOutput');
-  out.style.display='block'; out.className='output loading'; out.textContent='Drafting...';
-
-  const system = `You draft short, friendly reminder messages from one homeschool parent to a group of other homeschool parents about a kids' book club meeting. Keep it brief — a text/group-chat length message, not an email essay. Match the requested tone exactly.`;
-  const userMsg = `Write a reminder message for: ${which}
-Tone: ${tone}
-Date/time: ${dateInput || "next upcoming meeting"}
-Details to include: ${extra || "none specific"}`;
-
-  try{
-    const text = await callClaude(system, userMsg);
-    out.className='output';
-    out.textContent = text || "No response — try again.";
   }catch(e){
     out.className='output';
     out.textContent = e.message || "Something went wrong reaching the AI. Try again in a moment.";
